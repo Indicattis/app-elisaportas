@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardList, CheckCircle2, Clock, Search, ArrowRight, Eye, ArrowUpNarrowWide, ArrowDownWideNarrow, Calendar, FileText, Archive } from 'lucide-react';
+import { ClipboardList, CheckCircle2, Clock, Search, ArrowRight, Eye, ArrowUpNarrowWide, ArrowDownWideNarrow, Calendar, FileText, Archive, UserX } from 'lucide-react';
 import { ArquivarPedidoModal } from '@/components/pedidos/ArquivarPedidoModal';
 import { MinimalistLayout } from '@/components/MinimalistLayout';
 import { supabase } from '@/integrations/supabase/client';
@@ -45,6 +45,7 @@ export default function PosVendasPedidos() {
   const [loadingDetalhes, setLoadingDetalhes] = useState<string | null>(null);
   const [followupLoading, setFollowupLoading] = useState<string | null>(null);
   const [pedidoArquivar, setPedidoArquivar] = useState<any | null>(null);
+  const [motivoArquivar, setMotivoArquivar] = useState<'followup' | 'recusou'>('followup');
 
   // Inicializa bucket de anexos (idempotente)
   useEffect(() => {
@@ -208,7 +209,7 @@ export default function PosVendasPedidos() {
         etapa_origem: 'pos_vendas',
         etapa_destino: 'pos_vendas',
         user_id: user?.id,
-        descricao: 'Arquivado após 3 tentativas de follow-up sem sucesso',
+        descricao: motivoArquivar === 'recusou' ? 'Arquivado: cliente não quer responder a pesquisa' : 'Arquivado após 3 tentativas de follow-up sem sucesso',
       } as any);
       toast.success('Pedido arquivado');
       handleFinalizado();
@@ -407,11 +408,22 @@ export default function PosVendasPedidos() {
                         </div>
                       );
                     })()}
+                    {!p.arquivado && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => { setMotivoArquivar('recusou'); setPedidoArquivar(p); }}
+                        className="rounded-full bg-red-500/10 border-red-500/30 text-red-300 hover:bg-red-500/20 gap-1.5"
+                      >
+                        <UserX className="w-4 h-4" />
+                        Não quer responder
+                      </Button>
+                    )}
                     {!p.arquivado && (followupMap.get(p.id)?.length || 0) >= 3 && (
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => setPedidoArquivar(p)}
+                        onClick={() => { setMotivoArquivar('followup'); setPedidoArquivar(p); }}
                         className="rounded-full bg-orange-500/15 border-orange-500/30 text-orange-300 hover:bg-orange-500/25 gap-1.5"
                       >
                         <Archive className="w-4 h-4" />
@@ -461,7 +473,7 @@ export default function PosVendasPedidos() {
         onOpenChange={(o) => !o && setPedidoArquivar(null)}
         onConfirmar={handleArquivar}
         pedido={pedidoArquivar}
-        descricao={`Foram feitas 3 tentativas de contato sem sucesso. Arquivar o pedido #${pedidoArquivar?.numero_pedido || ''} sem resposta da pesquisa?`}
+        descricao={motivoArquivar === 'recusou' ? `O cliente informou que não quer responder a pesquisa. Arquivar o pedido #${pedidoArquivar?.numero_pedido || ''}?` : `Foram feitas 3 tentativas de contato sem sucesso. Arquivar o pedido #${pedidoArquivar?.numero_pedido || ''} sem resposta da pesquisa?`}
       />
 
       {pedidoSelecionado && (
