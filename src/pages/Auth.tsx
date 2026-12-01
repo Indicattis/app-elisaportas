@@ -131,7 +131,7 @@ export default function Auth() {
         <div className="text-center mt-8 text-sm text-white/40 animate-fade-in" style={{ animationDelay: '0.5s' }}>
           <p>Sistema de Gestão da Elisa Portas.</p>
           <div className="flex items-center justify-center gap-1 mt-2">
-            <span>Criado por @Indicatti_mkt</span>
+            <span>Criado por @Indicatti_s</span>
           </div>
         </div>
       </div>
