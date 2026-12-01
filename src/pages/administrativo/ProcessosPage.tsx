@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Trash2, ArrowUp, ArrowDown, Pencil, Check, X, ListOrdered } from "lucide-react";
+import { Plus, Trash2, ArrowUp, ArrowDown, Pencil, Check, X, ListOrdered, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AnimatedBreadcrumb } from "@/components/AnimatedBreadcrumb";
 import { Input } from "@/components/ui/input";
@@ -35,6 +35,7 @@ export default function ProcessosPage() {
   const [editTxt, setEditTxt] = useState("");
   const [renomear, setRenomear] = useState<string | null>(null);
   const etapaRef = useRef<HTMLInputElement>(null);
+  const [abertos, setAbertos] = useState<Record<string, boolean>>({});
 
   const setParam = (k: string, v: string | null) =>
     setParams((prev) => { const n = new URLSearchParams(prev); v ? n.set(k, v) : n.delete(k); return n; });
@@ -64,6 +65,19 @@ export default function ProcessosPage() {
       const { data, error } = await db.from("processo_etapas").select("*").eq("processo_id", selId).order("ordem");
       if (error) throw error;
       return data as Etapa[];
+    },
+  });
+  const subCountQ = useQuery({
+    queryKey: ["processo_subetapas_count", selId, (etapasQ.data ?? []).map((e) => e.id).join(",")],
+    enabled: !!etapasQ.data,
+    queryFn: async () => {
+      const ids = (etapasQ.data ?? []).map((e) => e.id);
+      if (!ids.length) return {} as Record<string, number>;
+      const { data, error } = await db.from("processo_subetapas").select("subprocesso_id").in("subprocesso_id", ids);
+      if (error) throw error;
+      const m: Record<string, number> = {};
+      (data as { subprocesso_id: string }[]).forEach((r) => (m[r.subprocesso_id] = (m[r.subprocesso_id] ?? 0) + 1));
+      return m;
     },
   });
   const cargosQ = useQuery({
@@ -217,7 +231,7 @@ export default function ProcessosPage() {
               <button key={p.id} onClick={() => setParam("p", p.id)}
                 className={`w-full text-left px-3 py-2 rounded-lg flex justify-between items-center transition ${p.id === selId ? "bg-blue-500/20 border border-blue-400/30" : "hover:bg-white/5 border border-transparent"}`}>
                 <span className="truncate flex items-center gap-2"><span className={`text-[10px] px-1.5 py-0.5 rounded border ${tipoInfo(p.tipo).cls}`}>{tipoInfo(p.tipo).label}</span>{p.nome}</span>
-                <span className="text-xs text-white/50">{contagemQ.data?.[p.id] ?? 0} etapas</span>
+                <span className="text-xs text-white/50">{contagemQ.data?.[p.id] ?? 0} subprocessos</span>
               </button>
             ))}
             {!processosQ.isLoading && filtrados.length === 0 && <p className="text-sm text-white/40 px-1">Nenhum processo.</p>}
@@ -226,7 +240,7 @@ export default function ProcessosPage() {
 
         <section className={`${glass} p-5`}>
           {!sel ? (
-            <p className="text-white/50">Selecione ou cadastre um processo para adicionar as etapas.</p>
+            <p className="text-white/50">Selecione ou cadastre um processo para adicionar os subprocessos.</p>
           ) : (
             <div className="space-y-6">
               <div className="flex items-center gap-2">
@@ -249,7 +263,7 @@ export default function ProcessosPage() {
                     </div>
                     <Button size="icon" variant="ghost" onClick={() => setRenomear(sel.nome)} aria-label="Renomear processo"><Pencil className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" className="text-red-400" aria-label="Excluir processo"
-                      onClick={() => { if (confirm(`Excluir o processo "${sel.nome}" e todas as suas etapas?`)) excluirProcesso.mutate(sel.id); }}>
+                      onClick={() => { if (confirm(`Excluir o processo "${sel.nome}" e todos os seus subprocessos e etapas?`)) excluirProcesso.mutate(sel.id); }}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </>
@@ -257,12 +271,14 @@ export default function ProcessosPage() {
               </div>
 
               <div>
-                <h3 className="text-sm uppercase tracking-wide text-white/50 mb-2">Etapas</h3>
+                <h3 className="text-sm uppercase tracking-wide text-white/50 mb-2">Subprocessos</h3>
                 {etapasQ.isLoading && <p className="text-sm text-white/50">Carregando...</p>}
-                {etapasQ.isError && <p className="text-sm text-red-400">Erro ao carregar etapas.</p>}
+                {etapasQ.isError && <p className="text-sm text-red-400">Erro ao carregar subprocessos.</p>}
                 <ol className="space-y-1">
                   {etapas.map((e, i) => (
-                    <li key={e.id} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/5 border border-white/10">
+                    <li key={e.id} className="rounded-lg bg-white/5 border border-white/10">
+                     <div className="flex items-center gap-2 px-3 py-2">
+                      <button type="button" onClick={() => setAbertos((a) => ({ ...a, [e.id]: !a[e.id] }))} aria-label={abertos[e.id] ? "Recolher etapas" : "Expandir etapas"} className="text-white/60 hover:text-white"><ChevronRight className={`h-4 w-4 transition ${abertos[e.id] ? "rotate-90" : ""}`} /></button>
                       <span className="w-7 h-7 shrink-0 rounded-full bg-blue-500/20 text-blue-300 text-sm flex items-center justify-center">{i + 1}</span>
                       {editId === e.id ? (
                         <Input autoFocus value={editTxt} onChange={(ev) => setEditTxt(ev.target.value)}
@@ -272,11 +288,13 @@ export default function ProcessosPage() {
                           }}
                           onBlur={() => setEditId(null)} className="h-8 bg-white/5 border-white/10" />
                       ) : (
-                        <span className="flex-1 cursor-text" onClick={() => { setEditId(e.id); setEditTxt(e.titulo); }}>{e.titulo}</span>
+                        <span className="flex-1 cursor-text" onClick={() => { setEditId(e.id); setEditTxt(e.titulo); }}>{e.titulo}<span className="ml-2 text-xs text-white/40">{subCountQ.data?.[e.id] ?? 0} etapas</span></span>
                       )}
                       <Button size="icon" variant="ghost" className="h-7 w-7" disabled={i === 0} onClick={() => mover.mutate({ idx: i, dir: -1 })} aria-label="Subir"><ArrowUp className="h-3.5 w-3.5" /></Button>
                       <Button size="icon" variant="ghost" className="h-7 w-7" disabled={i === etapas.length - 1} onClick={() => mover.mutate({ idx: i, dir: 1 })} aria-label="Descer"><ArrowDown className="h-3.5 w-3.5" /></Button>
-                      <Button size="icon" variant="ghost" className="h-7 w-7 text-red-400" onClick={() => excluirEtapa.mutate(e.id)} aria-label="Excluir etapa"><Trash2 className="h-3.5 w-3.5" /></Button>
+                      <Button size="icon" variant="ghost" className="h-7 w-7 text-red-400" onClick={() => { if (confirm(`Excluir o subprocesso "${e.titulo}" e suas etapas?`)) excluirEtapa.mutate(e.id); }} aria-label="Excluir subprocesso"><Trash2 className="h-3.5 w-3.5" /></Button>
+                     </div>
+                     {abertos[e.id] && <SubprocessoEtapas subId={e.id} />}
                     </li>
                   ))}
                 </ol>
@@ -284,7 +302,7 @@ export default function ProcessosPage() {
                   <span className="w-7 h-7 shrink-0 rounded-full border border-dashed border-white/20 text-white/40 text-sm flex items-center justify-center">{etapas.length + 1}</span>
                   <Input ref={etapaRef} value={novaEtapa} onChange={(e) => setNovaEtapa(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const t = novaEtapa.trim(); if (t && !addEtapa.isPending) addEtapa.mutate(t); } }}
-                    placeholder="Digite a etapa e pressione Enter" className="bg-white/5 border-white/10" />
+                    placeholder="Digite o subprocesso e pressione Enter" className="bg-white/5 border-white/10" />
                 </div>
               </div>
 
@@ -306,6 +324,90 @@ export default function ProcessosPage() {
             </div>
           )}
         </section>
+      </div>
+    </div>
+  );
+}
+
+type SubEtapa = { id: string; subprocesso_id: string; ordem: number; titulo: string };
+
+function SubprocessoEtapas({ subId }: { subId: string }) {
+  const qc = useQueryClient();
+  const [nova, setNova] = useState("");
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editTxt, setEditTxt] = useState("");
+  const ref = useRef<HTMLInputElement>(null);
+  const q = useQuery({
+    queryKey: ["processo_subetapas", subId],
+    queryFn: async () => {
+      const { data, error } = await db.from("processo_subetapas").select("*").eq("subprocesso_id", subId).order("ordem");
+      if (error) throw error;
+      return data as SubEtapa[];
+    },
+  });
+  const lista = q.data ?? [];
+  const inv = () => { qc.invalidateQueries({ queryKey: ["processo_subetapas", subId] }); qc.invalidateQueries({ queryKey: ["processo_subetapas_count"] }); };
+  const onErr = (e: any) => toast.error(e?.message ?? "Erro ao salvar");
+  const add = useMutation({
+    mutationFn: async (titulo: string) => {
+      const ordem = lista.reduce((m, e) => Math.max(m, e.ordem), 0) + 1;
+      const { error } = await db.from("processo_subetapas").insert({ subprocesso_id: subId, titulo, ordem });
+      if (error) throw error;
+    },
+    onSuccess: () => { setNova(""); inv(); ref.current?.focus(); },
+    onError: onErr,
+  });
+  const editar = useMutation({
+    mutationFn: async ({ id, titulo }: { id: string; titulo: string }) => {
+      const { error } = await db.from("processo_subetapas").update({ titulo }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => { setEditId(null); inv(); },
+    onError: onErr,
+  });
+  const excluir = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await db.from("processo_subetapas").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: inv,
+    onError: onErr,
+  });
+  const mover = useMutation({
+    mutationFn: async ({ idx, dir }: { idx: number; dir: -1 | 1 }) => {
+      const l = [...lista];
+      const j = idx + dir;
+      if (j < 0 || j >= l.length) return;
+      [l[idx], l[j]] = [l[j], l[idx]];
+      await Promise.all(l.map((e, i) => db.from("processo_subetapas").update({ ordem: i + 1 }).eq("id", e.id)));
+    },
+    onSuccess: inv,
+    onError: onErr,
+  });
+  return (
+    <div className="pl-12 pr-3 pb-3 space-y-1 border-t border-white/5 pt-2">
+      {q.isLoading && <p className="text-xs text-white/50">Carregando...</p>}
+      {q.isError && <p className="text-xs text-red-400">Erro ao carregar etapas.</p>}
+      {lista.map((e, i) => (
+        <div key={e.id} className="flex items-center gap-2 px-2 py-1 rounded-md bg-white/5">
+          <span className="w-6 h-6 shrink-0 rounded-full bg-emerald-500/20 text-emerald-300 text-xs flex items-center justify-center">{i + 1}</span>
+          {editId === e.id ? (
+            <Input autoFocus value={editTxt} onChange={(ev) => setEditTxt(ev.target.value)}
+              onKeyDown={(ev) => { if (ev.key === "Enter" && editTxt.trim()) editar.mutate({ id: e.id, titulo: editTxt.trim() }); if (ev.key === "Escape") setEditId(null); }}
+              onBlur={() => setEditId(null)} className="h-7 bg-white/5 border-white/10 text-sm" />
+          ) : (
+            <span className="flex-1 text-sm cursor-text" onClick={() => { setEditId(e.id); setEditTxt(e.titulo); }}>{e.titulo}</span>
+          )}
+          <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === 0} onClick={() => mover.mutate({ idx: i, dir: -1 })} aria-label="Subir etapa"><ArrowUp className="h-3 w-3" /></Button>
+          <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === lista.length - 1} onClick={() => mover.mutate({ idx: i, dir: 1 })} aria-label="Descer etapa"><ArrowDown className="h-3 w-3" /></Button>
+          <Button size="icon" variant="ghost" className="h-6 w-6 text-red-400" onClick={() => excluir.mutate(e.id)} aria-label="Excluir etapa"><Trash2 className="h-3 w-3" /></Button>
+        </div>
+      ))}
+      <div className="flex items-center gap-2 px-2">
+        <span className="w-6 h-6 shrink-0 rounded-full border border-dashed border-white/20 text-white/40 text-xs flex items-center justify-center">{lista.length + 1}</span>
+        <Input ref={ref} value={nova} onChange={(e) => setNova(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const t = nova.trim(); if (t && !add.isPending) add.mutate(t); } }}
+          placeholder="Digite a etapa e pressione Enter" className="h-8 bg-white/5 border-white/10 text-sm" />
       </div>
     </div>
   );

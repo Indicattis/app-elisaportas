@@ -8,3 +8,5 @@
 - RLS for internal data uses `public.is_staff()` (active row in admin_users), never bare `auth.uid() IS NOT NULL`/`true`; sign-up is open, so "signed in" is not "staff".
 - Factory project PDFs (Projeto e Memorial, Minuta Porta de Enrolar) live in src/utils/projetoPortaPDFGenerator.ts and never mention CREA/ART; the user explicitly dropped that part.
 - Project listing source resolution uses a tested helper for customer location and sale-item colors; keeping resolution separate prevents order installation addresses and door-only filters from leaking into these columns.
+
+- Processos: hierarchy processo → subprocesso (table processo_etapas) → etapa (processo_subetapas); legacy table kept to preserve existing rows.
