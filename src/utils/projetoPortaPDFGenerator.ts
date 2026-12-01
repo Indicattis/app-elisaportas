@@ -73,7 +73,12 @@ class Doc {
     });
     this.y += compact ? 3 : 6;
   }
-  heading(t: string, compact = false) { this.pdf.setTextColor(...blue).setFont('helvetica', 'bold').setFontSize(compact ? 9 : 11).text(t, this.m, this.y); this.y += compact ? 4.5 : 6; }
+  heading(t: string, compact = false) {
+    // Respiro acima do título: sem ele ele encosta na tabela do bloco anterior.
+    this.y += compact ? 5 : 7;
+    this.pdf.setTextColor(...blue).setFont('helvetica', 'bold').setFontSize(compact ? 9 : 11).text(t, this.m, this.y);
+    this.y += compact ? 4.5 : 6;
+  }
   para(t: string) {
     const { pdf, m, W } = this; pdf.setTextColor(40).setFont('helvetica', 'normal').setFontSize(9.5);
     const l = pdf.splitTextToSize(t, W - 2 * m); pdf.text(l, m, this.y); this.y += l.length * 4.6 + 5;
@@ -163,7 +168,7 @@ export async function gerarProjetoMemorialPDF(empresa: EmpresaPDF, data: Projeto
     const drawingHeight = p.largura > 0 && p.altura > 0
       ? Math.min(125 / p.largura, 68 / p.altura) * p.altura + 39
       : 20;
-    if (d.y + 6 + drawingHeight + noteLines.length * 3.3 > d.H - 20) {
+    if (d.y + 11 + drawingHeight + noteLines.length * 3.3 > d.H - 20) {
       d.newPage('Prancha de conjunto', subtitle);
     }
     d.heading('01 / Prancha de conjunto');
