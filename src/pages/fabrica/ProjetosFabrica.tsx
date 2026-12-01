@@ -8,6 +8,7 @@ import { AnimatedBreadcrumb } from "@/components/AnimatedBreadcrumb";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PedidoDetalhesSheet } from "@/components/pedidos/PedidoDetalhesSheet";
 import { cn } from "@/lib/utils";
 import { contarPortasPorTamanho } from "@/lib/portasPorTamanho";
 import { cidadeClienteProjeto, cidadeProjeto, coresVendaProjeto } from "@/lib/projetosOrigemDados";
@@ -173,12 +174,55 @@ async function montarDados(p: PedidoRow): Promise<ProjetoPedidoData> {
   };
 }
 
+// Mesma forma usada na gestão de pedidos: o pedido vem com a venda aninhada,
+// porque a downbar (PedidoDetalhesSheet) lê tudo a partir de pedido.vendas.
+async function fetchPedidoDetalhe(id: string): Promise<any | null> {
+  const { data, error } = await supabase
+    .from("pedidos_producao")
+    .select(`
+      *,
+      vendas:venda_id (
+        id, cliente_nome, cliente_telefone, cliente_id, valor_venda,
+        pagamento_na_entrega, valor_a_receber, valor_a_receber_texto,
+        valor_a_receber_faturamento, metodo_pagamento, numero_parcelas,
+        created_at, data_venda, tipo_entrega, atendente_id, cidade, estado,
+        temperatura, bairro, cep,
+        atendente:admin_users!fk_vendas_atendente (nome, foto_perfil_url),
+        cliente:clientes!vendas_cliente_id_fkey (fidelizado, parceiro),
+        produtos_vendas (
+          id, tipo_produto, valor_pintura, largura, altura, tamanho, quantidade,
+          cor:catalogo_cores (nome, codigo_hex)
+        )
+      ),
+      pedidos_etapas (*)
+    `)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export default function ProjetosFabrica() {
   const navigate = useNavigate();
   const [busca, setBusca] = useState("");
   const [status, setStatus] = useState<"ativos" | "arquivados" | "todos">("todos");
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
+  const [pedidoSel, setPedidoSel] = useState<any | null>(null);
+  const [abrindo, setAbrindo] = useState<string | null>(null);
+
+  const abrirDownbar = async (p: PedidoRow) => {
+    setAbrindo(p.id);
+    try {
+      const detalhe = await fetchPedidoDetalhe(p.id);
+      if (!detalhe) { toast.error("Pedido não encontrado"); return; }
+      if (!detalhe.vendas) { toast.error("Este pedido não tem venda vinculada"); return; }
+      setPedidoSel(detalhe);
+    } catch (e) {
+      console.error(e);
+      toast.error("Não foi possível abrir o pedido");
+    } finally { setAbrindo(null); }
+  };
 
   const { data: pedidos = [], isLoading } = useQuery({ queryKey: ["projetos-fabrica-pedidos"], queryFn: fetchAllPedidos });
   const { data: empresa } = useQuery({
@@ -229,7 +273,7 @@ export default function ProjetosFabrica() {
   };
 
   const Acoes = ({ p, tipo, label }: { p: PedidoRow; tipo: Tipo; label: string }) => (
-    <div className="flex items-center gap-0.5">
+    <div className="flex items-center gap-0.5" onClick={e => e.stopPropagation()}>
       {busy === `${p.id}-${tipo}` ? <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-300" /> : <>
         <Button size="icon" variant="ghost" className="h-6 w-6 text-white/70 hover:bg-white/10 hover:text-white" title={`Visualizar ${label}`} aria-label={`Visualizar ${label}`} onClick={() => gerar(p, tipo, "ver")}><Eye className="w-3.5 h-3.5" /></Button>
         <Button size="icon" variant="ghost" className="h-6 w-6 text-white/70 hover:bg-white/10 hover:text-white" title={`Baixar ${label}`} aria-label={`Baixar ${label}`} onClick={() => gerar(p, tipo, "baixar")}><Download className="w-3.5 h-3.5" /></Button>
@@ -291,7 +335,8 @@ export default function ProjetosFabrica() {
                   const c = colunas[p.id];
                   const cfg = p.etapa_atual ? ETAPAS_CONFIG[p.etapa_atual as EtapaPedido] : null;
                   return (
-                    <tr key={p.id} className="h-[44px] max-h-[60px] border-b border-white/5 hover:bg-white/5">
+                    <tr key={p.id} onClick={() => abrirDownbar(p)}
+                      className="h-[44px] max-h-[60px] cursor-pointer border-b border-white/5 hover:bg-white/5">
                       <td className="p-2">
                         {c?.vendedor ? (
                           <span className="flex items-center gap-1.5 whitespace-nowrap">
@@ -306,6 +351,7 @@ export default function ProjetosFabrica() {
                       <td className="p-2 text-[11px] font-medium whitespace-nowrap">
                         <span className="flex items-center gap-1.5">
                           {p.cliente_nome}
+                          {abrindo === p.id && <Loader2 className="w-3 h-3 animate-spin text-blue-300" />}
                           {p.arquivado && <span className="text-[9px] px-1 py-0 rounded bg-white/10 text-white/60">Arquivado</span>}
                         </span>
                       </td>
@@ -369,6 +415,14 @@ export default function ProjetosFabrica() {
           </div>
         )}
       </div>
+
+      {pedidoSel && (
+        <PedidoDetalhesSheet
+          pedido={pedidoSel}
+          open={!!pedidoSel}
+          onOpenChange={(open) => !open && setPedidoSel(null)}
+        />
+      )}
     </div>
   );
 }
