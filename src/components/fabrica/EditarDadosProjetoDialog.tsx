@@ -48,15 +48,23 @@ export function EditarDadosProjetoDialog({ open, titulo, tipo, original, onOpenC
         <p className="text-xs text-white/50 -mt-2">As alterações valem só para este documento; o pedido não muda.</p>
 
         <section className="space-y-2">
-          <h3 className="text-sm font-medium text-blue-300">Portas</h3>
-          {d.portas.length === 0 && <p className="text-xs text-white/50">Nenhuma porta no pedido.</p>}
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium text-blue-300">Portas</h3>
+            <Button size="sm" variant="ghost" className="h-7 text-xs text-white/80" onClick={() => setD(s => ({ ...s, portas: [...s.portas, { largura: 0, altura: 0, descricao: "Porta de enrolar", cor: "" }] }))}>
+              <Plus className="w-3.5 h-3.5 mr-1" />Adicionar porta de enrolar
+            </Button>
+          </div>
+          {d.portas.length === 0 && <p className="text-xs text-white/50">Nenhuma porta no pedido. Use "Adicionar porta de enrolar" para incluir.</p>}
           {d.portas.map((p, i) => (
-            <div key={i} className="grid grid-cols-[2rem_5rem_5rem_1fr_8rem] gap-2 items-center">
+            <div key={i} className="grid grid-cols-[2rem_5rem_5rem_1fr_8rem_2rem] gap-2 items-center">
               <span className="text-xs text-white/60">#{i + 1}</span>
               <Input aria-label={`Largura porta ${i + 1}`} className={inp} defaultValue={String(p.largura).replace(".", ",")} onChange={e => setPorta(i, "largura", num(e.target.value))} placeholder="Larg. m" key={`l${i}-${rev}`} />
               <Input aria-label={`Altura porta ${i + 1}`} className={inp} defaultValue={String(p.altura).replace(".", ",")} onChange={e => setPorta(i, "altura", num(e.target.value))} placeholder="Alt. m" key={`a${i}-${rev}`} />
               <Input aria-label={`Descrição porta ${i + 1}`} className={inp} value={p.descricao ?? ""} onChange={e => setPorta(i, "descricao", e.target.value)} placeholder="Descrição" />
               <Input aria-label={`Cor porta ${i + 1}`} className={inp} value={p.cor ?? ""} onChange={e => setPorta(i, "cor", e.target.value)} placeholder="Cor" />
+              <Button size="icon" variant="ghost" className="h-7 w-7 text-red-300 hover:bg-red-500/10" aria-label={`Remover porta ${i + 1}`} onClick={() => { setD(s => ({ ...s, portas: s.portas.filter((_, j) => j !== i) })); setRev(r => r + 1); }}>
+                <Trash2 className="w-3.5 h-3.5" />
+              </Button>
             </div>
           ))}
           {d.portas.length > 0 && <p className="text-[11px] text-white/40">Largura e altura em metros (ex.: 3,50).</p>}
