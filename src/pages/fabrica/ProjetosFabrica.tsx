@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { contarPortasPorTamanho } from "@/lib/portasPorTamanho";
+import { cidadeClienteProjeto, coresVendaProjeto } from "@/lib/projetosOrigemDados";
 import { ETAPAS_CONFIG, type EtapaPedido } from "@/types/pedidoEtapa";
 import {
   gerarMinutaPortaPDF, gerarProjetoMemorialPDF, type EmpresaPDF, type ProjetoPedidoData,
@@ -25,6 +26,7 @@ interface PedidoRow {
 }
 
 interface ColunasPedido {
+  cidade: string;
   cores: { nome: string; hex: string | null }[];
   portas: { P: number; M: number; G: number };
   vendedor: { nome: string; foto: string | null } | null;
@@ -61,16 +63,40 @@ async function fetchColunas(rows: PedidoRow[]): Promise<Record<string, ColunasPe
   const vendaIds = Array.from(new Set(rows.map(r => r.venda_id).filter(Boolean) as string[]));
   const prodsPorVenda = new Map<string, any[]>();
   const atendentePorVenda = new Map<string, string | null>();
+  const cidadesPorVenda = new Map<string, string>();
   const usuarios = new Map<string, { nome: string; foto: string | null }>();
   const cores = new Map<string, { nome: string; hex: string | null }>();
 
   if (vendaIds.length) {
-    const [{ data: prods }, { data: vendas }, { data: coresCat }] = await Promise.all([
-      supabase.from("produtos_vendas").select("venda_id,largura,altura,quantidade,cor_id")
-        .eq("tipo_produto", "porta_enrolar").in("venda_id", vendaIds),
-      supabase.from("vendas").select("id,atendente_id").in("id", vendaIds),
+    const [prods, vendasResult, coresResult] = await Promise.all([
+      (async () => {
+        const produtos = [];
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await supabase.from("produtos_vendas")
+            .select("id,venda_id,tipo_produto,largura,altura,quantidade,cor_id")
+            .in("venda_id", vendaIds).order("id").range(from, from + 999);
+          if (error) throw error;
+          produtos.push(...(data ?? []));
+          if (!data || data.length < 1000) break;
+        }
+        return produtos;
+      })(),
+      supabase.from("vendas").select("id,atendente_id,cliente_id,cidade,estado").in("id", vendaIds),
       supabase.from("catalogo_cores").select("id,nome,codigo_hex"),
     ]);
+    if (vendasResult.error) throw vendasResult.error;
+    if (coresResult.error) throw coresResult.error;
+    const vendas = vendasResult.data ?? [];
+    const coresCat = coresResult.data ?? [];
+    const clienteIds = [...new Set(vendas.flatMap(v => v.cliente_id ? [v.cliente_id] : []))];
+    if (clienteIds.length) {
+      const { data: clientes, error } = await supabase.from("clientes").select("id,cidade,estado").in("id", clienteIds);
+      if (error) throw error;
+      const clientesPorId = new Map((clientes ?? []).map(c => [c.id, c]));
+      vendas.forEach(v => cidadesPorVenda.set(v.id, cidadeClienteProjeto(v.cliente_id ? clientesPorId.get(v.cliente_id) : null, v)));
+    } else {
+      vendas.forEach(v => cidadesPorVenda.set(v.id, cidadeClienteProjeto(null, v)));
+    }
     (coresCat ?? []).forEach(c => cores.set(c.id, { nome: c.nome, hex: c.codigo_hex ?? null }));
     (prods ?? []).forEach((p: any) => {
       const arr = prodsPorVenda.get(p.venda_id) ?? [];
@@ -89,15 +115,11 @@ async function fetchColunas(rows: PedidoRow[]): Promise<Record<string, ColunasPe
 
   rows.forEach(r => {
     const prods = r.venda_id ? prodsPorVenda.get(r.venda_id) ?? [] : [];
-    const portas = contarPortasPorTamanho(prods);
-    const nomes = new Map<string, { nome: string; hex: string | null }>();
-    prods.forEach((p: any) => {
-      const c = p.cor_id ? cores.get(p.cor_id) : null;
-      if (c) nomes.set(c.nome, c);
-    });
+    const portas = contarPortasPorTamanho(prods.filter(p => p.tipo_produto === "porta_enrolar"));
     const at = r.venda_id ? atendentePorVenda.get(r.venda_id) ?? null : null;
     out[r.id] = {
-      cores: Array.from(nomes.values()),
+      cidade: r.venda_id ? cidadesPorVenda.get(r.venda_id) ?? "—" : "—",
+      cores: coresVendaProjeto(prods, cores),
       portas,
       vendedor: at ? usuarios.get(at) ?? null : null,
     };
@@ -265,7 +287,7 @@ export default function ProjetosFabrica() {
                           {p.arquivado && <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/60">Arquivado</span>}
                         </span>
                       </td>
-                      <td className="p-3 hidden xl:table-cell text-white/70">{[p.endereco_cidade, p.endereco_estado].filter(Boolean).join("/") || "—"}</td>
+                      <td className="p-3 hidden xl:table-cell text-white/70">{c?.cidade ?? "—"}</td>
                       <td className="p-3">
                         {c?.cores.length ? (
                           <div className="flex flex-wrap items-center gap-1">
