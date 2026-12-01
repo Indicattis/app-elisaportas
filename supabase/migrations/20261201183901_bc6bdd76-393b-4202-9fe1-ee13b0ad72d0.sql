@@ -1,0 +1,1 @@
+UPDATE public.app_routes SET interface='fabrica', icon='FileText' WHERE key='fabrica_projetos';
