@@ -53,22 +53,25 @@ class Doc {
     pdf.text(`REV. 00 • ${hoje()} • PRELIMINAR — NÃO LIBERADO PARA EXECUÇÃO`, m, H - 9);
     pdf.text(String(this.page), W - m, H - 9, { align: 'right' });
   }
-  table(rows: [string, string][]) {
-    const { pdf, m, W } = this; const labelW = 50;
+  table(rows: [string, string][], compact = false) {
+    const { pdf, m, W } = this; const labelW = compact ? 37 : 50;
+    const fontSize = compact ? 7.5 : 8.8;
+    const lineHeight = compact ? 3.2 : 4.2;
+    const baseline = compact ? 3.6 : 4.8;
     rows.forEach(([k, v]) => {
-      pdf.setFont('helvetica', 'normal').setFontSize(8.8);
+      pdf.setFont('helvetica', 'normal').setFontSize(fontSize);
       const lines = pdf.splitTextToSize(v || 'A confirmar', W - 2 * m - labelW - 6);
-      const h = Math.max(7, lines.length * 4.2 + 2.8);
-      if (this.y + h > this.H - 20) { this.newPage('Memorial descritivo (continuação)'); pdf.setFont('helvetica', 'normal').setFontSize(8.8); }
+      const h = Math.max(compact ? 5 : 7, lines.length * lineHeight + (compact ? 1.8 : 2.8));
+      if (this.y + h > this.H - 20) { this.newPage('Memorial descritivo (continuação)'); pdf.setFont('helvetica', 'normal').setFontSize(fontSize); }
       pdf.setFillColor(241, 245, 252).rect(m, this.y, labelW, h, 'F');
       pdf.setDrawColor(215).setLineWidth(0.2).rect(m, this.y, W - 2 * m, h);
-      pdf.setTextColor(...blue).setFont('helvetica', 'bold').text(k, m + 3, this.y + 4.8);
-      pdf.setTextColor(30).setFont('helvetica', 'normal').text(lines, m + labelW + 3, this.y + 4.8);
+      pdf.setTextColor(...blue).setFont('helvetica', 'bold').text(k, m + 3, this.y + baseline);
+      pdf.setTextColor(30).setFont('helvetica', 'normal').text(lines, m + labelW + 3, this.y + baseline);
       this.y += h;
     });
-    this.y += 6;
+    this.y += compact ? 3 : 6;
   }
-  heading(t: string) { this.pdf.setTextColor(...blue).setFont('helvetica', 'bold').setFontSize(11).text(t, this.m, this.y); this.y += 6; }
+  heading(t: string, compact = false) { this.pdf.setTextColor(...blue).setFont('helvetica', 'bold').setFontSize(compact ? 9 : 11).text(t, this.m, this.y); this.y += compact ? 4.5 : 6; }
   para(t: string) {
     const { pdf, m, W } = this; pdf.setTextColor(40).setFont('helvetica', 'normal').setFontSize(9.5);
     const l = pdf.splitTextToSize(t, W - 2 * m); pdf.text(l, m, this.y); this.y += l.length * 4.6 + 5;
@@ -129,31 +132,42 @@ export async function gerarProjetoMemorialPDF(empresa: EmpresaPDF, data: Projeto
   const d = await setup(empresa);
   const portas = data.portas.length ? data.portas : [{ largura: 0, altura: 0 }];
   portas.forEach((p, i) => {
-    d.newPage('Projeto técnico preliminar', `Porta de enrolar ${portas.length > 1 ? `${i + 1} de ${portas.length} ` : ''}| Pedido #${data.numeroPedido} | ${data.local}`);
+    const subtitle = `Porta ${i + 1} de ${portas.length} | Pedido #${data.numeroPedido}`;
+    d.newPage('Projeto técnico preliminar', subtitle);
     const dt = data.dataPedido ? new Date(data.dataPedido).toLocaleDateString('pt-BR') : '';
-    d.heading('Pedido');
+    d.heading('Pedido', true);
     d.table([
       ['Pedido / data', [`#${data.numeroPedido}`, dt].filter(Boolean).join(' — ')],
       ['Etapa / valor', [data.etapa?.replace(/_/g, ' '), data.valor ? money(data.valor) : null].filter(Boolean).join(' — ')],
       ['Total do pedido', `${data.portas.length} porta(s) — ${fmt(area(data.portas))} m²`],
       ['Executora', `${empresa.nome} — CNPJ ${empresa.cnpj}`],
-    ]);
-    d.y -= 1; d.heading('Cliente');
+    ], true);
+    d.heading('Cliente', true);
     d.table([
       ['Nome / documento', [data.cliente, data.documento].filter(Boolean).join(' — ')],
       ['Contato', [data.telefone, data.email].filter(Boolean).join(' — ')],
       ['Endereço', data.local],
-    ]);
-    d.y -= 1; d.heading(`Porta ${i + 1} de ${portas.length}`);
+    ], true);
+    d.heading(`Porta ${i + 1} de ${portas.length}`, true);
     d.table([
       ['Descrição', p.descricao || 'Porta de enrolar'],
       ['Dimensões', p.largura > 0 ? dimsTxt(p) : ''],
       ['Acabamento', p.cor ? `Pintura ${p.cor}` : 'Sem pintura / a confirmar'],
-    ]);
+    ], true);
+    // Keep the complete drawing and its note above the footer, without shrinking it.
+    const note = 'Representação conceitual. Cotas referentes ao vão informado, sujeito a levantamento. Posição do motor, sentido de enrolamento e folgas superiores/laterais a confirmar.';
+    d.pdf.setFont('helvetica', 'italic').setFontSize(8);
+    const noteLines = d.pdf.splitTextToSize(note, d.W - 2 * d.m);
+    const drawingHeight = p.largura > 0 && p.altura > 0
+      ? Math.min(125 / p.largura, 68 / p.altura) * p.altura + 39
+      : 20;
+    if (d.y + 6 + drawingHeight + noteLines.length * 3.3 > d.H - 20) {
+      d.newPage('Prancha de conjunto', subtitle);
+    }
     d.heading('01 / Prancha de conjunto');
     drawPorta(d, p);
     d.pdf.setFont('helvetica', 'italic').setFontSize(8).setTextColor(...gray);
-    d.pdf.text(d.pdf.splitTextToSize('Representação conceitual. Cotas referentes ao vão informado, sujeito a levantamento. Posição do motor, sentido de enrolamento e folgas superiores/laterais a confirmar.', d.W - 2 * d.m), d.m, d.y);
+    d.pdf.text(noteLines, d.m, d.y);
   });
 
   d.newPage('Memorial descritivo');
