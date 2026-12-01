@@ -8472,6 +8472,7 @@ export type Database = {
           descricao: string | null
           id: string
           nome: string
+          tipo: string
           updated_at: string
         }
         ComputedFields: never
@@ -8481,6 +8482,7 @@ export type Database = {
           descricao?: string | null
           id?: string
           nome: string
+          tipo?: string
           updated_at?: string
         }
         Update: {
@@ -8489,6 +8491,7 @@ export type Database = {
           descricao?: string | null
           id?: string
           nome?: string
+          tipo?: string
           updated_at?: string
         }
         Relationships: []

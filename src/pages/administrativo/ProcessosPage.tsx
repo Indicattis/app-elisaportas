@@ -10,7 +10,14 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
 const db = supabase as any;
-type Processo = { id: string; nome: string; created_at: string };
+type TipoProcesso = "primario" | "suporte" | "gerencial";
+type Processo = { id: string; nome: string; tipo: TipoProcesso; created_at: string };
+const TIPOS: { value: TipoProcesso; label: string; cls: string }[] = [
+  { value: "primario", label: "Primário", cls: "bg-blue-500/20 text-blue-300 border-blue-400/30" },
+  { value: "suporte", label: "Suporte", cls: "bg-emerald-500/20 text-emerald-300 border-emerald-400/30" },
+  { value: "gerencial", label: "Gerencial", cls: "bg-amber-500/20 text-amber-300 border-amber-400/30" },
+];
+const tipoInfo = (t: string) => TIPOS.find((x) => x.value === t) ?? TIPOS[0];
 type Etapa = { id: string; processo_id: string; ordem: number; titulo: string };
 type Cargo = { key: string; label: string };
 
@@ -22,6 +29,7 @@ export default function ProcessosPage() {
   const selId = params.get("p");
   const busca = params.get("q") ?? "";
   const [novoNome, setNovoNome] = useState("");
+  const [novoTipo, setNovoTipo] = useState<TipoProcesso>("primario");
   const [novaEtapa, setNovaEtapa] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
   const [editTxt, setEditTxt] = useState("");
@@ -34,7 +42,7 @@ export default function ProcessosPage() {
   const processosQ = useQuery({
     queryKey: ["processos"],
     queryFn: async () => {
-      const { data, error } = await db.from("processos").select("id,nome,created_at").order("nome");
+      const { data, error } = await db.from("processos").select("id,nome,tipo,created_at").order("nome");
       if (error) throw error;
       return data as Processo[];
     },
@@ -87,7 +95,7 @@ export default function ProcessosPage() {
   const criarProcesso = useMutation({
     mutationFn: async (nome: string) => {
       const { data: u } = await supabase.auth.getUser();
-      const { data, error } = await db.from("processos").insert({ nome, created_by: u.user?.id }).select().single();
+      const { data, error } = await db.from("processos").insert({ nome, tipo: novoTipo, created_by: u.user?.id }).select().single();
       if (error) throw error;
       return data as Processo;
     },
@@ -100,6 +108,14 @@ export default function ProcessosPage() {
       if (error) throw error;
     },
     onSuccess: () => { setRenomear(null); invalidar(); },
+    onError: onErr,
+  });
+  const mudarTipo = useMutation({
+    mutationFn: async ({ id, tipo }: { id: string; tipo: TipoProcesso }) => {
+      const { error } = await db.from("processos").update({ tipo }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: invalidar,
     onError: onErr,
   });
   const excluirProcesso = useMutation({
@@ -160,8 +176,8 @@ export default function ProcessosPage() {
   });
 
   const filtrados = useMemo(
-    () => (processosQ.data ?? []).filter((p) => p.nome.toLowerCase().includes(busca.toLowerCase())),
-    [processosQ.data, busca]
+    () => (processosQ.data ?? []).filter((p) => p.nome.toLowerCase().includes(busca.toLowerCase()) && (!params.get("tipo") || p.tipo === params.get("tipo"))),
+    [processosQ.data, busca, params]
   );
   const sel = (processosQ.data ?? []).find((p) => p.id === selId);
   const vinculos = vinculosQ.data ?? [];
@@ -177,6 +193,22 @@ export default function ProcessosPage() {
             <Input value={novoNome} onChange={(e) => setNovoNome(e.target.value)} placeholder="Nome do novo processo" className="bg-white/5 border-white/10" />
             <Button type="submit" size="icon" disabled={!novoNome.trim() || criarProcesso.isPending} aria-label="Novo processo"><Plus className="h-4 w-4" /></Button>
           </form>
+          <div className="flex gap-1">
+            {TIPOS.map((t) => (
+              <button key={t.value} type="button" onClick={() => setNovoTipo(t.value)}
+                className={`flex-1 text-xs px-2 py-1 rounded-md border transition ${novoTipo === t.value ? t.cls : "border-white/10 text-white/50 hover:bg-white/5"}`}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-1">
+            {[{ value: "", label: "Todos" }, ...TIPOS].map((t) => (
+              <button key={t.value || "todos"} type="button" onClick={() => setParam("tipo", t.value || null)}
+                className={`text-xs px-2 py-0.5 rounded-full border ${(params.get("tipo") ?? "") === t.value ? "bg-white/15 border-white/30" : "border-white/10 text-white/50"}`}>
+                {t.label}
+              </button>
+            ))}
+          </div>
           <Input value={busca} onChange={(e) => setParam("q", e.target.value || null)} placeholder="Buscar processo..." className="bg-white/5 border-white/10" />
           {processosQ.isLoading && <p className="text-sm text-white/50">Carregando...</p>}
           {processosQ.isError && <p className="text-sm text-red-400">Erro ao carregar processos.</p>}
@@ -184,7 +216,7 @@ export default function ProcessosPage() {
             {filtrados.map((p) => (
               <button key={p.id} onClick={() => setParam("p", p.id)}
                 className={`w-full text-left px-3 py-2 rounded-lg flex justify-between items-center transition ${p.id === selId ? "bg-blue-500/20 border border-blue-400/30" : "hover:bg-white/5 border border-transparent"}`}>
-                <span className="truncate">{p.nome}</span>
+                <span className="truncate flex items-center gap-2"><span className={`text-[10px] px-1.5 py-0.5 rounded border ${tipoInfo(p.tipo).cls}`}>{tipoInfo(p.tipo).label}</span>{p.nome}</span>
                 <span className="text-xs text-white/50">{contagemQ.data?.[p.id] ?? 0} etapas</span>
               </button>
             ))}
@@ -207,6 +239,14 @@ export default function ProcessosPage() {
                 ) : (
                   <>
                     <h2 className="text-xl font-semibold flex-1">{sel.nome}</h2>
+                    <div className="flex gap-1">
+                      {TIPOS.map((t) => (
+                        <button key={t.value} onClick={() => mudarTipo.mutate({ id: sel.id, tipo: t.value })}
+                          className={`text-xs px-2 py-1 rounded-md border ${sel.tipo === t.value ? t.cls : "border-white/10 text-white/50 hover:bg-white/5"}`}>
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
                     <Button size="icon" variant="ghost" onClick={() => setRenomear(sel.nome)} aria-label="Renomear processo"><Pencil className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" className="text-red-400" aria-label="Excluir processo"
                       onClick={() => { if (confirm(`Excluir o processo "${sel.nome}" e todas as suas etapas?`)) excluirProcesso.mutate(sel.id); }}>

@@ -1,0 +1,1 @@
+ALTER TABLE public.processos ADD COLUMN tipo text NOT NULL DEFAULT 'primario' CHECK (tipo IN ('primario','suporte','gerencial'));
