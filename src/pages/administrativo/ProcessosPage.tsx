@@ -2,6 +2,10 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Plus, Trash2, ArrowUp, ArrowDown, Pencil, Check, X, ListOrdered, ChevronRight } from "lucide-react";
+import { Users } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/integrations/supabase/client";
 import { AnimatedBreadcrumb } from "@/components/AnimatedBreadcrumb";
 import { Input } from "@/components/ui/input";
@@ -308,6 +312,7 @@ export default function ProcessosPage() {
                       ) : (
                         <span className="flex-1 cursor-text" onClick={() => { setEditId(e.id); setEditTxt(e.titulo); }}>{e.titulo}<span className="ml-2 text-xs text-white/40">{subCountQ.data?.[e.id] ?? 0} etapas</span></span>
                       )}
+                      <SubprocessoColaboradores subId={e.id} />
                       <TipoBadge tipo={e.tipo} onChange={(t) => mudarTipoEtapa.mutate({ id: e.id, tipo: t })} />
                       <Button size="icon" variant="ghost" className="h-7 w-7" disabled={i === 0} onClick={() => mover.mutate({ idx: i, dir: -1 })} aria-label="Subir"><ArrowUp className="h-3.5 w-3.5" /></Button>
                       <Button size="icon" variant="ghost" className="h-7 w-7" disabled={i === etapas.length - 1} onClick={() => mover.mutate({ idx: i, dir: 1 })} aria-label="Descer"><ArrowDown className="h-3.5 w-3.5" /></Button>
@@ -460,5 +465,81 @@ function TipoBadge({ tipo, onChange }: { tipo: TipoProcesso; onChange: (t: TipoP
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+type Colab = { user_id: string; nome: string; foto_perfil_url: string | null };
+
+function SubprocessoColaboradores({ subId }: { subId: string }) {
+  const qc = useQueryClient();
+  const colabsQ = useQuery({
+    queryKey: ["colaboradores_ativos"],
+    queryFn: async () => {
+      const { data, error } = await db.from("admin_users").select("user_id, nome, foto_perfil_url").eq("ativo", true).order("nome");
+      if (error) throw error;
+      return (data ?? []) as Colab[];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+  const vincQ = useQuery({
+    queryKey: ["sub_colabs", subId],
+    queryFn: async () => {
+      const { data, error } = await db.from("processo_subprocesso_colaboradores").select("user_id").eq("subprocesso_id", subId);
+      if (error) throw error;
+      return new Set<string>((data ?? []).map((r: any) => r.user_id));
+    },
+  });
+  const toggle = useMutation({
+    mutationFn: async (uid: string) => {
+      const ligado = vincQ.data?.has(uid);
+      const { error } = ligado
+        ? await db.from("processo_subprocesso_colaboradores").delete().eq("subprocesso_id", subId).eq("user_id", uid)
+        : await db.from("processo_subprocesso_colaboradores").insert({ subprocesso_id: subId, user_id: uid });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sub_colabs", subId] }),
+    onError: (e: any) => toast.error(e?.message ?? "Erro ao salvar"),
+  });
+  const vinc = vincQ.data ?? new Set<string>();
+  const sel = (colabsQ.data ?? []).filter((c) => vinc.has(c.user_id));
+  const ini = (n: string) => n.split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" title="Colaboradores vinculados" className="flex items-center gap-1 shrink-0 rounded px-1 py-0.5 hover:bg-white/10">
+          {sel.length === 0 ? (
+            <Users className="h-3.5 w-3.5 text-white/40" />
+          ) : (
+            <div className="flex -space-x-1.5">
+              {sel.slice(0, 3).map((c) => (
+                <Avatar key={c.user_id} className="h-5 w-5 border border-zinc-900">
+                  <AvatarImage src={c.foto_perfil_url ?? undefined} />
+                  <AvatarFallback className="text-[8px]">{ini(c.nome)}</AvatarFallback>
+                </Avatar>
+              ))}
+            </div>
+          )}
+          {sel.length > 3 && <span className="text-[10px] text-white/60">+{sel.length - 3}</span>}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-0 bg-zinc-900 border-white/10" align="end">
+        <Command>
+          <CommandInput placeholder="Buscar colaborador..." />
+          <CommandList>
+            <CommandEmpty>Nenhum colaborador.</CommandEmpty>
+            {(colabsQ.data ?? []).map((c) => (
+              <CommandItem key={c.user_id} value={c.nome + " " + c.user_id} onSelect={() => toggle.mutate(c.user_id)}>
+                <Avatar className="h-5 w-5 mr-2">
+                  <AvatarImage src={c.foto_perfil_url ?? undefined} />
+                  <AvatarFallback className="text-[8px]">{ini(c.nome)}</AvatarFallback>
+                </Avatar>
+                <span className="flex-1 truncate">{c.nome}</span>
+                {vinc.has(c.user_id) && <Check className="h-3.5 w-3.5 text-emerald-400" />}
+              </CommandItem>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }

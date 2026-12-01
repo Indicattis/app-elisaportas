@@ -8504,6 +8504,36 @@ export type Database = {
           },
         ]
       }
+      processo_subprocesso_colaboradores: {
+        Row: {
+          created_at: string
+          id: string
+          subprocesso_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          subprocesso_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          subprocesso_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "processo_subprocesso_colaboradores_subprocesso_id_fkey"
+            columns: ["subprocesso_id"]
+            isOneToOne: false
+            referencedRelation: "processo_etapas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       processos: {
         Row: {
           created_at: string
