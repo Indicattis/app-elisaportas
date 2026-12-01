@@ -6,3 +6,4 @@
 - Items added to an order after its factory orders exist are synced into the matching sector order by a DB trigger on pedido_linhas; avoids missing lines in soldagem/perfiladeira/separacao.
 
 - RLS for internal data uses `public.is_staff()` (active row in admin_users), never bare `auth.uid() IS NOT NULL`/`true`; sign-up is open, so "signed in" is not "staff".
+- Factory project PDFs (Projeto e Memorial, Minuta Porta de Enrolar) live in src/utils/projetoPortaPDFGenerator.ts and never mention CREA/ART; the user explicitly dropped that part.

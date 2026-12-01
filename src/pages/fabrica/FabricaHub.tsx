@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
-import { ArrowLeft, Lock, ClipboardList, Calendar, Package, PackageCheck, Flame } from "lucide-react";
+import { ArrowLeft, Lock, ClipboardList, Calendar, Package, PackageCheck, Flame, FileText } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +14,7 @@ const menuItems = [
   { label: 'Cronograma Produção', icon: Calendar, path: '/fabrica/cronograma-producao' },
   { label: 'Configurar Itens', icon: Package, path: '/fabrica/produtos' },
   { label: 'Controle de Fornadas', icon: Flame, path: '/fabrica/controle-fornadas' },
+  { label: 'Projetos', icon: FileText, path: '/fabrica/projetos' },
 ];
 
 const routeKeyMap: Record<string, string> = {
@@ -22,6 +23,7 @@ const routeKeyMap: Record<string, string> = {
   '/fabrica/cronograma-producao': 'fabrica_cronograma_producao',
   '/fabrica/produtos': 'fabrica_produtos',
   '/fabrica/controle-fornadas': 'fabrica_controle_fornadas',
+  '/fabrica/projetos': 'fabrica_projetos',
 };
 
 export default function FabricaHub() {

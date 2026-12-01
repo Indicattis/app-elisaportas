@@ -217,6 +217,7 @@ import PrecosVendas from "./pages/vendas/PrecosVendas";
 
 // Hub da Fábrica Minimalista
 import FabricaHub from "./pages/fabrica/FabricaHub";
+import ProjetosFabrica from "./pages/fabrica/ProjetosFabrica";
 import ProducaoEmbalagem from "./pages/producao/ProducaoEmbalagem";
 import ProducaoInstalacoes from "./pages/producao/ProducaoInstalacoes";
 import MeuHistoricoMinimalista from "./pages/fabrica/producao/MeuHistoricoMinimalista";
@@ -529,6 +530,7 @@ const App = () => (
 
                 {/* Hub da Fábrica Minimalista */}
                 <Route path="/fabrica" element={<ProtectedRoute routeKeyPrefix="fabrica_"><FabricaHub /></ProtectedRoute>} />
+                <Route path="/fabrica/projetos" element={<ProtectedRoute routeKey="fabrica_projetos"><ProjetosFabrica /></ProtectedRoute>} />
                 <Route path="/fabrica/ordens-pedidos" element={<ProtectedRoute routeKey="fabrica_ordens_pedidos"><OrdensPorPedido /></ProtectedRoute>} />
                 <Route path="/fabrica/cronograma-producao" element={<ProtectedRoute routeKey="fabrica_cronograma_producao"><CronogramaProducao /></ProtectedRoute>} />
                 <Route path="/fabrica/controle-fornadas" element={<ProtectedRoute routeKey="fabrica_controle_fornadas"><ControleFornadas /></ProtectedRoute>} />
