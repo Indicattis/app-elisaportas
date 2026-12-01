@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Plus, Trash2, ArrowUp, ArrowDown, Pencil, Check, X, ListOrdered, ChevronRight } from "lucide-react";
-import { Users } from "lucide-react";
+import { Users, ChevronDown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -451,9 +451,9 @@ function TipoBadge({ tipo, onChange }: { tipo: TipoProcesso; onChange: (t: TipoP
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" title="Tipo do subprocesso"
+        <button type="button" title="Clique para alterar o tipo"
           className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded border transition hover:brightness-125 ${info.cls}`}>
-          {info.label}
+          <span className="inline-flex items-center gap-0.5">{info.label}<ChevronDown className="h-3 w-3" /></span>
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="bg-zinc-900 border-white/10">
