@@ -7,6 +7,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { AnimatedBreadcrumb } from "@/components/AnimatedBreadcrumb";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils";
+import { contarPortasPorTamanho } from "@/lib/portasPorTamanho";
+import { ETAPAS_CONFIG, type EtapaPedido } from "@/types/pedidoEtapa";
 import {
   gerarMinutaPortaPDF, gerarProjetoMemorialPDF, type EmpresaPDF, type ProjetoPedidoData,
 } from "@/utils/projetoPortaPDFGenerator";
@@ -20,8 +24,24 @@ interface PedidoRow {
   cliente_telefone: string | null; cliente_email: string | null;
 }
 
+interface ColunasPedido {
+  cores: { nome: string; hex: string | null }[];
+  portas: { P: number; M: number; G: number };
+  vendedor: { nome: string; foto: string | null } | null;
+}
+
 const PAGE = 50;
 type Tipo = "projeto" | "minuta";
+
+const TAMANHOS = [
+  { sigla: "P", titulo: "Portas pequenas: até 2 m de largura" },
+  { sigla: "M", titulo: "Portas médias: de 2 m até 3 m de largura" },
+  { sigla: "G", titulo: "Portas grandes: 3 m ou mais de largura" },
+] as const;
+
+function iniciais(nome: string): string {
+  return nome.trim().split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase() ?? "").join("");
+}
 
 async function fetchAllPedidos(): Promise<PedidoRow[]> {
   const all: PedidoRow[] = [];
@@ -34,6 +54,55 @@ async function fetchAllPedidos(): Promise<PedidoRow[]> {
     if (!data || data.length < 1000) break;
   }
   return all;
+}
+
+async function fetchColunas(rows: PedidoRow[]): Promise<Record<string, ColunasPedido>> {
+  const out: Record<string, ColunasPedido> = {};
+  const vendaIds = Array.from(new Set(rows.map(r => r.venda_id).filter(Boolean) as string[]));
+  const prodsPorVenda = new Map<string, any[]>();
+  const atendentePorVenda = new Map<string, string | null>();
+  const usuarios = new Map<string, { nome: string; foto: string | null }>();
+  const cores = new Map<string, { nome: string; hex: string | null }>();
+
+  if (vendaIds.length) {
+    const [{ data: prods }, { data: vendas }, { data: coresCat }] = await Promise.all([
+      supabase.from("produtos_vendas").select("venda_id,largura,altura,quantidade,cor_id")
+        .eq("tipo_produto", "porta_enrolar").in("venda_id", vendaIds),
+      supabase.from("vendas").select("id,atendente_id").in("id", vendaIds),
+      supabase.from("catalogo_cores").select("id,nome,codigo_hex"),
+    ]);
+    (coresCat ?? []).forEach(c => cores.set(c.id, { nome: c.nome, hex: c.codigo_hex ?? null }));
+    (prods ?? []).forEach((p: any) => {
+      const arr = prodsPorVenda.get(p.venda_id) ?? [];
+      arr.push(p);
+      prodsPorVenda.set(p.venda_id, arr);
+    });
+    (vendas ?? []).forEach((v: any) => atendentePorVenda.set(v.id, v.atendente_id ?? null));
+    const atIds = Array.from(new Set(Array.from(atendentePorVenda.values()).filter(Boolean) as string[]));
+    if (atIds.length) {
+      const { data: users } = await supabase.from("admin_users").select("user_id,nome,foto_perfil_url").in("user_id", atIds);
+      (users ?? []).forEach((u: any) => {
+        if (u.user_id) usuarios.set(u.user_id, { nome: u.nome, foto: u.foto_perfil_url ?? null });
+      });
+    }
+  }
+
+  rows.forEach(r => {
+    const prods = r.venda_id ? prodsPorVenda.get(r.venda_id) ?? [] : [];
+    const portas = contarPortasPorTamanho(prods);
+    const nomes = new Map<string, { nome: string; hex: string | null }>();
+    prods.forEach((p: any) => {
+      const c = p.cor_id ? cores.get(p.cor_id) : null;
+      if (c) nomes.set(c.nome, c);
+    });
+    const at = r.venda_id ? atendentePorVenda.get(r.venda_id) ?? null : null;
+    out[r.id] = {
+      cores: Array.from(nomes.values()),
+      portas,
+      vendedor: at ? usuarios.get(at) ?? null : null,
+    };
+  });
+  return out;
 }
 
 async function montarDados(p: PedidoRow): Promise<ProjetoPedidoData> {
@@ -94,6 +163,14 @@ export default function ProjetosFabrica() {
   }, [pedidos, busca, status]);
   const totalPages = Math.max(1, Math.ceil(filtrados.length / PAGE));
   const visiveis = filtrados.slice(page * PAGE, page * PAGE + PAGE);
+  const chaveVisiveis = useMemo(() => visiveis.map(v => v.id).join(","), [visiveis]);
+
+  const { data: colunas = {} as Record<string, ColunasPedido>, isFetching: colunasCarregando } = useQuery({
+    queryKey: ["projetos-fabrica-colunas", chaveVisiveis],
+    queryFn: () => fetchColunas(visiveis),
+    enabled: visiveis.length > 0,
+    staleTime: 5 * 60_000,
+  });
 
   const gerar = async (p: PedidoRow, tipo: Tipo, modo: "ver" | "baixar") => {
     if (!empresa) return;
@@ -134,7 +211,7 @@ export default function ProjetosFabrica() {
         <div className="p-2 rounded-lg bg-gradient-to-br from-blue-500 to-blue-700"><ArrowLeft className="w-5 h-5" strokeWidth={1.5} /></div>
       </button>
 
-      <div className="max-w-6xl mx-auto space-y-4">
+      <div className="max-w-7xl mx-auto space-y-4">
         <div className="flex items-center gap-3">
           <FileText className="w-6 h-6 text-blue-400" />
           <h1 className="text-2xl font-semibold">Projetos</h1>
@@ -156,7 +233,7 @@ export default function ProjetosFabrica() {
           </div>
         </div>
 
-        <div className="rounded-xl bg-white/5 backdrop-blur-xl border border-white/10 overflow-hidden">
+        <div className="rounded-xl bg-white/5 backdrop-blur-xl border border-white/10 overflow-x-auto">
           {isLoading ? (
             <div className="p-10 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-blue-400" /></div>
           ) : visiveis.length === 0 ? (
@@ -165,24 +242,89 @@ export default function ProjetosFabrica() {
             <table className="w-full text-sm">
               <thead className="text-white/50 text-xs uppercase">
                 <tr className="border-b border-white/10">
-                  <th className="text-left p-3">Pedido</th><th className="text-left p-3">Cliente</th>
-                  <th className="text-left p-3 hidden md:table-cell">Cidade</th><th className="text-left p-3 hidden md:table-cell">Data</th>
-                  <th className="text-left p-3">Projeto e Memorial</th><th className="text-left p-3">Minuta</th>
+                  <th className="text-left p-3">Cliente</th>
+                  <th className="text-left p-3 hidden xl:table-cell">Cidade</th>
+                  <th className="text-left p-3">Cores</th>
+                  <th className="text-left p-3">Portas (P · M · G)</th>
+                  <th className="text-left p-3">Etapa de produção</th>
+                  <th className="text-left p-3">Vendedor</th>
+                  <th className="text-left p-3 hidden xl:table-cell">Data</th>
+                  <th className="text-left p-3">Projeto e Memorial</th>
+                  <th className="text-left p-3">Minuta</th>
                 </tr>
               </thead>
               <tbody>
-                {visiveis.map(p => (
-                  <tr key={p.id} className="border-b border-white/5 hover:bg-white/5">
-                    <td className="p-3 font-medium">#{p.numero_pedido}{p.arquivado && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/60">Arquivado</span>}</td>
-                    <td className="p-3">{p.cliente_nome}</td>
-                    <td className="p-3 hidden md:table-cell text-white/70">{[p.endereco_cidade, p.endereco_estado].filter(Boolean).join("/")}</td>
-                    <td className="p-3 hidden md:table-cell text-white/70">{p.created_at ? new Date(p.created_at).toLocaleDateString("pt-BR") : "—"}</td>
-                    <td className="p-3"><Acoes p={p} tipo="projeto" label="Projeto e Memorial" /></td>
-                    <td className="p-3"><Acoes p={p} tipo="minuta" label="Minuta Porta de Enrolar" /></td>
-                  </tr>
-                ))}
+                {visiveis.map(p => {
+                  const c = colunas[p.id];
+                  const cfg = p.etapa_atual ? ETAPAS_CONFIG[p.etapa_atual as EtapaPedido] : null;
+                  return (
+                    <tr key={p.id} className="border-b border-white/5 hover:bg-white/5">
+                      <td className="p-3 font-medium">
+                        <span className="flex items-center gap-2">
+                          {p.cliente_nome}
+                          {p.arquivado && <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/60">Arquivado</span>}
+                        </span>
+                      </td>
+                      <td className="p-3 hidden xl:table-cell text-white/70">{[p.endereco_cidade, p.endereco_estado].filter(Boolean).join("/") || "—"}</td>
+                      <td className="p-3">
+                        {c?.cores.length ? (
+                          <div className="flex flex-wrap items-center gap-1">
+                            {c.cores.slice(0, 3).map(cor => (
+                              <span key={cor.nome} className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-white/80 whitespace-nowrap">
+                                <span className="h-2 w-2 rounded-full border border-white/20" style={{ backgroundColor: cor.hex ?? "#888" }} />
+                                {cor.nome}
+                              </span>
+                            ))}
+                            {c.cores.length > 3 && <span className="text-[10px] text-white/50">+{c.cores.length - 3}</span>}
+                          </div>
+                        ) : <span className="text-white/30">—</span>}
+                      </td>
+                      <td className="p-3">
+                        <div className="flex items-center gap-1">
+                          {TAMANHOS.map(t => {
+                            const n = c ? c.portas[t.sigla as "P" | "M" | "G"] : 0;
+                            return (
+                              <span key={t.sigla} title={t.titulo}
+                                className={cn("min-w-[30px] rounded-md border px-1.5 py-0.5 text-center text-[11px] font-semibold",
+                                  n > 0 ? "border-blue-400/30 bg-blue-500/15 text-blue-200" : "border-white/10 bg-white/5 text-white/25")}>
+                                {t.sigla} {n}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        {p.etapa_atual ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-xs text-white/80 whitespace-nowrap">
+                            <span className={cn("h-1.5 w-1.5 rounded-full", cfg?.color ?? "bg-white/40")} />
+                            {cfg?.label ?? p.etapa_atual}
+                          </span>
+                        ) : <span className="text-white/30">—</span>}
+                      </td>
+                      <td className="p-3">
+                        {c?.vendedor ? (
+                          <span className="flex items-center gap-2 whitespace-nowrap">
+                            <Avatar className="h-6 w-6 border border-white/10">
+                              <AvatarImage src={c.vendedor.foto ?? undefined} alt={c.vendedor.nome} />
+                              <AvatarFallback className="text-[9px] bg-white/10 text-white/70">{iniciais(c.vendedor.nome)}</AvatarFallback>
+                            </Avatar>
+                            <span className="text-xs text-white/80">{c.vendedor.nome}</span>
+                          </span>
+                        ) : <span className="text-white/30">—</span>}
+                      </td>
+                      <td className="p-3 hidden xl:table-cell text-white/70">{p.created_at ? new Date(p.created_at).toLocaleDateString("pt-BR") : "—"}</td>
+                      <td className="p-3"><Acoes p={p} tipo="projeto" label="Projeto e Memorial" /></td>
+                      <td className="p-3"><Acoes p={p} tipo="minuta" label="Minuta Porta de Enrolar" /></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
+          )}
+          {colunasCarregando && !isLoading && (
+            <div className="flex items-center gap-2 px-3 py-2 text-xs text-white/40 border-t border-white/5">
+              <Loader2 className="w-3 h-3 animate-spin" /> Carregando cores, portas e vendedor…
+            </div>
           )}
         </div>
 
