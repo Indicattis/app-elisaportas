@@ -12139,6 +12139,7 @@ export type Database = {
         | { Args: { _user_id: string }; Returns: boolean }
       is_factory_operator: { Args: { _user_id: string }; Returns: boolean }
       is_lead_attendant: { Args: { lead_uuid: string }; Returns: boolean }
+      is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       list_atendentes_for_filter: {
         Args: Record<PropertyKey, never>
         Returns: {
