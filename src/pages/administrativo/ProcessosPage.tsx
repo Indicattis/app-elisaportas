@@ -7,18 +7,23 @@ import { AnimatedBreadcrumb } from "@/components/AnimatedBreadcrumb";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
+import {
+  TIPOS,
+  tipoInfo,
+  tipoSugeridoSubprocesso,
+  type TipoProcesso,
+} from "@/lib/processosTipos";
 
 const db = supabase as any;
-type TipoProcesso = "primario" | "suporte" | "gerencial";
 type Processo = { id: string; nome: string; tipo: TipoProcesso; created_at: string };
-const TIPOS: { value: TipoProcesso; label: string; cls: string }[] = [
-  { value: "primario", label: "Primário", cls: "bg-blue-500/20 text-blue-300 border-blue-400/30" },
-  { value: "suporte", label: "Suporte", cls: "bg-emerald-500/20 text-emerald-300 border-emerald-400/30" },
-  { value: "gerencial", label: "Gerencial", cls: "bg-amber-500/20 text-amber-300 border-amber-400/30" },
-];
-const tipoInfo = (t: string) => TIPOS.find((x) => x.value === t) ?? TIPOS[0];
-type Etapa = { id: string; processo_id: string; ordem: number; titulo: string };
+type Etapa = { id: string; processo_id: string; ordem: number; titulo: string; tipo: TipoProcesso };
 type Cargo = { key: string; label: string };
 
 const glass = "bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl";
@@ -31,6 +36,7 @@ export default function ProcessosPage() {
   const [novoNome, setNovoNome] = useState("");
   const [novoTipo, setNovoTipo] = useState<TipoProcesso>("primario");
   const [novaEtapa, setNovaEtapa] = useState("");
+  const [novaEtapaTipo, setNovaEtapaTipo] = useState<TipoProcesso | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [editTxt, setEditTxt] = useState("");
   const [renomear, setRenomear] = useState<string | null>(null);
@@ -106,6 +112,10 @@ export default function ProcessosPage() {
   };
   const onErr = (e: any) => toast.error(e?.message ?? "Erro ao salvar");
 
+  // Tipo sugerido para um novo subprocesso: o escolhido manualmente, senão o do processo.
+  const tipoPadraoSub = (): TipoProcesso =>
+    tipoSugeridoSubprocesso(novaEtapaTipo, (processosQ.data ?? []).find((p) => p.id === selId)?.tipo);
+
   const criarProcesso = useMutation({
     mutationFn: async (nome: string) => {
       const { data: u } = await supabase.auth.getUser();
@@ -144,7 +154,7 @@ export default function ProcessosPage() {
   const addEtapa = useMutation({
     mutationFn: async (titulo: string) => {
       const ordem = etapas.reduce((m, e) => Math.max(m, e.ordem), 0) + 1;
-      const { error } = await db.from("processo_etapas").insert({ processo_id: selId, titulo, ordem });
+      const { error } = await db.from("processo_etapas").insert({ processo_id: selId, titulo, ordem, tipo: tipoPadraoSub() });
       if (error) throw error;
     },
     onSuccess: () => { setNovaEtapa(""); invalidar(); etapaRef.current?.focus(); },
@@ -173,6 +183,14 @@ export default function ProcessosPage() {
       if (j < 0 || j >= lista.length) return;
       [lista[idx], lista[j]] = [lista[j], lista[idx]];
       await Promise.all(lista.map((e, i) => db.from("processo_etapas").update({ ordem: i + 1 }).eq("id", e.id)));
+    },
+    onSuccess: invalidar,
+    onError: onErr,
+  });
+  const mudarTipoEtapa = useMutation({
+    mutationFn: async ({ id, tipo }: { id: string; tipo: TipoProcesso }) => {
+      const { error } = await db.from("processo_etapas").update({ tipo }).eq("id", id);
+      if (error) throw error;
     },
     onSuccess: invalidar,
     onError: onErr,
@@ -290,6 +308,7 @@ export default function ProcessosPage() {
                       ) : (
                         <span className="flex-1 cursor-text" onClick={() => { setEditId(e.id); setEditTxt(e.titulo); }}>{e.titulo}<span className="ml-2 text-xs text-white/40">{subCountQ.data?.[e.id] ?? 0} etapas</span></span>
                       )}
+                      <TipoBadge tipo={e.tipo} onChange={(t) => mudarTipoEtapa.mutate({ id: e.id, tipo: t })} />
                       <Button size="icon" variant="ghost" className="h-7 w-7" disabled={i === 0} onClick={() => mover.mutate({ idx: i, dir: -1 })} aria-label="Subir"><ArrowUp className="h-3.5 w-3.5" /></Button>
                       <Button size="icon" variant="ghost" className="h-7 w-7" disabled={i === etapas.length - 1} onClick={() => mover.mutate({ idx: i, dir: 1 })} aria-label="Descer"><ArrowDown className="h-3.5 w-3.5" /></Button>
                       <Button size="icon" variant="ghost" className="h-7 w-7 text-red-400" onClick={() => { if (confirm(`Excluir o subprocesso "${e.titulo}" e suas etapas?`)) excluirEtapa.mutate(e.id); }} aria-label="Excluir subprocesso"><Trash2 className="h-3.5 w-3.5" /></Button>
@@ -303,6 +322,15 @@ export default function ProcessosPage() {
                   <Input ref={etapaRef} value={novaEtapa} onChange={(e) => setNovaEtapa(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const t = novaEtapa.trim(); if (t && !addEtapa.isPending) addEtapa.mutate(t); } }}
                     placeholder="Digite o subprocesso e pressione Enter" className="bg-white/5 border-white/10" />
+                </div>
+                <div className="flex items-center gap-1 mt-1 pl-12">
+                  <span className="text-[10px] uppercase tracking-wide text-white/40 mr-1">Tipo</span>
+                  {TIPOS.map((t) => (
+                    <button key={t.value} type="button" onClick={() => setNovaEtapaTipo(t.value)}
+                      className={`text-[10px] px-1.5 py-0.5 rounded border transition ${tipoPadraoSub() === t.value ? t.cls : "border-white/10 text-white/50 hover:bg-white/5"}`}>
+                      {t.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -410,5 +438,27 @@ function SubprocessoEtapas({ subId }: { subId: string }) {
           placeholder="Digite a etapa e pressione Enter" className="h-8 bg-white/5 border-white/10 text-sm" />
       </div>
     </div>
+  );
+}
+
+function TipoBadge({ tipo, onChange }: { tipo: TipoProcesso; onChange: (t: TipoProcesso) => void }) {
+  const info = tipoInfo(tipo);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" title="Tipo do subprocesso"
+          className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded border transition hover:brightness-125 ${info.cls}`}>
+          {info.label}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="bg-zinc-900 border-white/10">
+        {TIPOS.map((t) => (
+          <DropdownMenuItem key={t.value} disabled={t.value === tipo} onClick={() => onChange(t.value)}
+            className={t.value === tipo ? "bg-white/10" : ""}>
+            {t.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

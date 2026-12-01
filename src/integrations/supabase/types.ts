@@ -8435,6 +8435,7 @@ export type Database = {
           id: string
           ordem: number
           processo_id: string
+          tipo: string
           titulo: string
           updated_at: string
         }
@@ -8444,6 +8445,7 @@ export type Database = {
           id?: string
           ordem?: number
           processo_id: string
+          tipo?: string
           titulo: string
           updated_at?: string
         }
@@ -8452,6 +8454,7 @@ export type Database = {
           id?: string
           ordem?: number
           processo_id?: string
+          tipo?: string
           titulo?: string
           updated_at?: string
         }
