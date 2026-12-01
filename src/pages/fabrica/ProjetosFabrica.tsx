@@ -217,11 +217,10 @@ export default function ProjetosFabrica() {
   };
 
   const Acoes = ({ p, tipo, label }: { p: PedidoRow; tipo: Tipo; label: string }) => (
-    <div className="flex items-center gap-1">
-      <span className="text-xs text-white/60 mr-1 hidden lg:inline">{label}</span>
-      {busy === `${p.id}-${tipo}` ? <Loader2 className="w-4 h-4 animate-spin text-blue-300" /> : <>
-        <Button size="icon" variant="ghost" className="h-8 w-8 text-white/80 hover:bg-white/10" title={`Visualizar ${label}`} aria-label={`Visualizar ${label}`} onClick={() => gerar(p, tipo, "ver")}><Eye className="w-4 h-4" /></Button>
-        <Button size="icon" variant="ghost" className="h-8 w-8 text-white/80 hover:bg-white/10" title={`Baixar ${label}`} aria-label={`Baixar ${label}`} onClick={() => gerar(p, tipo, "baixar")}><Download className="w-4 h-4" /></Button>
+    <div className="flex items-center gap-0.5">
+      {busy === `${p.id}-${tipo}` ? <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-300" /> : <>
+        <Button size="icon" variant="ghost" className="h-6 w-6 text-white/70 hover:bg-white/10 hover:text-white" title={`Visualizar ${label}`} aria-label={`Visualizar ${label}`} onClick={() => gerar(p, tipo, "ver")}><Eye className="w-3.5 h-3.5" /></Button>
+        <Button size="icon" variant="ghost" className="h-6 w-6 text-white/70 hover:bg-white/10 hover:text-white" title={`Baixar ${label}`} aria-label={`Baixar ${label}`} onClick={() => gerar(p, tipo, "baixar")}><Download className="w-3.5 h-3.5" /></Button>
       </>}
     </div>
   );
@@ -234,21 +233,21 @@ export default function ProjetosFabrica() {
       </button>
 
       <div className="max-w-7xl mx-auto space-y-4">
-        <div className="flex items-center gap-3">
-          <FileText className="w-6 h-6 text-blue-400" />
-          <h1 className="text-2xl font-semibold">Projetos</h1>
-          <span className="text-sm text-white/50">{filtrados.length} pedidos</span>
+        <div className="flex items-center gap-2">
+          <FileText className="w-5 h-5 text-blue-400" />
+          <h1 className="text-xl font-semibold">Projetos</h1>
+          <span className="text-xs text-white/50">{filtrados.length} pedidos</span>
         </div>
 
-        <div className="flex flex-col md:flex-row gap-3 p-3 rounded-xl bg-white/5 backdrop-blur-xl border border-white/10">
+        <div className="flex flex-col md:flex-row gap-2 p-2 rounded-xl bg-white/5 backdrop-blur-xl border border-white/10">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
-            <Input value={busca} onChange={e => { setBusca(e.target.value); setPage(0); }} placeholder="Buscar por número do pedido ou cliente" className="pl-9 bg-white/5 border-white/10 text-white" />
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40" />
+            <Input value={busca} onChange={e => { setBusca(e.target.value); setPage(0); }} placeholder="Buscar por número do pedido ou cliente" className="h-8 pl-8 text-xs bg-white/5 border-white/10 text-white" />
           </div>
           <div className="flex gap-1">
             {(["todos", "ativos", "arquivados"] as const).map(s => (
               <Button key={s} size="sm" variant="ghost" onClick={() => { setStatus(s); setPage(0); }}
-                className={status === s ? "bg-blue-600 text-white hover:bg-blue-600" : "text-white/70 hover:bg-white/10"}>
+                className={cn("h-8 px-2.5 text-xs", status === s ? "bg-blue-600 text-white hover:bg-blue-600" : "text-white/70 hover:bg-white/10")}>
                 {s === "todos" ? "Todos" : s === "ativos" ? "Ativos" : "Arquivados"}
               </Button>
             ))}
@@ -261,18 +260,18 @@ export default function ProjetosFabrica() {
           ) : visiveis.length === 0 ? (
             <p className="p-10 text-center text-white/50">Nenhum pedido encontrado.</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead className="text-white/50 text-xs uppercase">
+            <table className="w-full text-xs">
+              <thead className="text-white/45 text-[10px] uppercase tracking-wide">
                 <tr className="border-b border-white/10">
-                  <th className="text-left p-3">Cliente</th>
-                  <th className="text-left p-3 hidden xl:table-cell">Cidade</th>
-                  <th className="text-left p-3">Cores</th>
-                  <th className="text-left p-3">Portas (P · M · G)</th>
-                  <th className="text-left p-3">Etapa de produção</th>
-                  <th className="text-left p-3">Vendedor</th>
-                  <th className="text-left p-3 hidden xl:table-cell">Data</th>
-                  <th className="text-left p-3">Projeto e Memorial</th>
-                  <th className="text-left p-3">Minuta</th>
+                  <th className="text-left p-2 font-medium">Vendedor</th>
+                  <th className="text-left p-2 font-medium">Cliente</th>
+                  <th className="text-left p-2 font-medium hidden xl:table-cell">Cidade</th>
+                  <th className="text-left p-2 font-medium">Cores</th>
+                  <th className="text-left p-2 font-medium">Portas (P · M · G)</th>
+                  <th className="text-left p-2 font-medium">Etapa</th>
+                  <th className="text-left p-2 font-medium hidden xl:table-cell">Data</th>
+                  <th className="p-2" />
+                  <th className="p-2" />
                 </tr>
               </thead>
               <tbody>
@@ -280,34 +279,45 @@ export default function ProjetosFabrica() {
                   const c = colunas[p.id];
                   const cfg = p.etapa_atual ? ETAPAS_CONFIG[p.etapa_atual as EtapaPedido] : null;
                   return (
-                    <tr key={p.id} className="border-b border-white/5 hover:bg-white/5">
-                      <td className="p-3 font-medium">
-                        <span className="flex items-center gap-2">
+                    <tr key={p.id} className="h-[44px] max-h-[60px] border-b border-white/5 hover:bg-white/5">
+                      <td className="p-2">
+                        {c?.vendedor ? (
+                          <span className="flex items-center gap-1.5 whitespace-nowrap">
+                            <Avatar className="h-5 w-5 border border-white/10">
+                              <AvatarImage src={c.vendedor.foto ?? undefined} alt={c.vendedor.nome} />
+                              <AvatarFallback className="text-[8px] bg-white/10 text-white/70">{iniciais(c.vendedor.nome)}</AvatarFallback>
+                            </Avatar>
+                            <span className="text-[11px] text-white/80">{c.vendedor.nome}</span>
+                          </span>
+                        ) : <span className="text-white/30">—</span>}
+                      </td>
+                      <td className="p-2 text-[11px] font-medium whitespace-nowrap">
+                        <span className="flex items-center gap-1.5">
                           {p.cliente_nome}
-                          {p.arquivado && <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/60">Arquivado</span>}
+                          {p.arquivado && <span className="text-[9px] px-1 py-0 rounded bg-white/10 text-white/60">Arquivado</span>}
                         </span>
                       </td>
-                      <td className="p-3 hidden xl:table-cell text-white/70">{c?.cidade ?? "—"}</td>
-                      <td className="p-3">
+                      <td className="p-2 hidden xl:table-cell text-[11px] text-white/60 whitespace-nowrap">{c?.cidade ?? "—"}</td>
+                      <td className="p-2">
                         {c?.cores.length ? (
-                          <div className="flex flex-wrap items-center gap-1">
+                          <div className="flex items-center gap-1 whitespace-nowrap overflow-hidden">
                             {c.cores.slice(0, 3).map(cor => (
-                              <span key={cor.nome} className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-white/80 whitespace-nowrap">
-                                <span className="h-2 w-2 rounded-full border border-white/20" style={{ backgroundColor: cor.hex ?? "#888" }} />
+                              <span key={cor.nome} className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-1 py-0 text-[9px] text-white/75 whitespace-nowrap">
+                                <span className="h-1.5 w-1.5 rounded-full border border-white/20" style={{ backgroundColor: cor.hex ?? "#888" }} />
                                 {cor.nome}
                               </span>
                             ))}
-                            {c.cores.length > 3 && <span className="text-[10px] text-white/50">+{c.cores.length - 3}</span>}
+                            {c.cores.length > 3 && <span className="text-[9px] text-white/45">+{c.cores.length - 3}</span>}
                           </div>
                         ) : <span className="text-white/30">—</span>}
                       </td>
-                      <td className="p-3">
-                        <div className="flex items-center gap-1">
+                      <td className="p-2">
+                        <div className="flex items-center gap-1 whitespace-nowrap">
                           {TAMANHOS.map(t => {
                             const n = c ? c.portas[t.sigla as "P" | "M" | "G"] : 0;
                             return (
                               <span key={t.sigla} title={t.titulo}
-                                className={cn("min-w-[30px] rounded-md border px-1.5 py-0.5 text-center text-[11px] font-semibold",
+                                className={cn("min-w-[22px] rounded border px-1 py-0 text-center text-[10px] font-semibold",
                                   n > 0 ? "border-blue-400/30 bg-blue-500/15 text-blue-200" : "border-white/10 bg-white/5 text-white/25")}>
                                 {t.sigla} {n}
                               </span>
@@ -315,28 +325,17 @@ export default function ProjetosFabrica() {
                           })}
                         </div>
                       </td>
-                      <td className="p-3">
+                      <td className="p-2">
                         {p.etapa_atual ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-xs text-white/80 whitespace-nowrap">
-                            <span className={cn("h-1.5 w-1.5 rounded-full", cfg?.color ?? "bg-white/40")} />
+                          <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-1.5 py-0 text-[10px] text-white/75 whitespace-nowrap">
+                            <span className={cn("h-1 w-1 rounded-full", cfg?.color ?? "bg-white/40")} />
                             {cfg?.label ?? p.etapa_atual}
                           </span>
                         ) : <span className="text-white/30">—</span>}
                       </td>
-                      <td className="p-3">
-                        {c?.vendedor ? (
-                          <span className="flex items-center gap-2 whitespace-nowrap">
-                            <Avatar className="h-6 w-6 border border-white/10">
-                              <AvatarImage src={c.vendedor.foto ?? undefined} alt={c.vendedor.nome} />
-                              <AvatarFallback className="text-[9px] bg-white/10 text-white/70">{iniciais(c.vendedor.nome)}</AvatarFallback>
-                            </Avatar>
-                            <span className="text-xs text-white/80">{c.vendedor.nome}</span>
-                          </span>
-                        ) : <span className="text-white/30">—</span>}
-                      </td>
-                      <td className="p-3 hidden xl:table-cell text-white/70">{p.created_at ? new Date(p.created_at).toLocaleDateString("pt-BR") : "—"}</td>
-                      <td className="p-3"><Acoes p={p} tipo="projeto" label="Projeto e Memorial" /></td>
-                      <td className="p-3"><Acoes p={p} tipo="minuta" label="Minuta Porta de Enrolar" /></td>
+                      <td className="p-2 hidden xl:table-cell text-[11px] text-white/60 whitespace-nowrap">{p.created_at ? new Date(p.created_at).toLocaleDateString("pt-BR") : "—"}</td>
+                      <td className="p-2"><Acoes p={p} tipo="projeto" label="Projeto e Memorial" /></td>
+                      <td className="p-2"><Acoes p={p} tipo="minuta" label="Minuta Porta de Enrolar" /></td>
                     </tr>
                   );
                 })}
