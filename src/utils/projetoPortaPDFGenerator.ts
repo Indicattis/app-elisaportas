@@ -8,6 +8,7 @@ export interface ProjetoPedidoData {
   cliente: string; documento?: string | null; local: string;
   portas: PortaProjeto[]; itens: string[];
   telefone?: string | null; email?: string | null; etapa?: string | null;
+  linhas?: { nome: string; descricao?: string | null; quantidade: number }[];
 }
 
 const blue: [number, number, number] = [30, 64, 175];
@@ -58,6 +59,7 @@ class Doc {
       pdf.setFont('helvetica', 'normal').setFontSize(8.8);
       const lines = pdf.splitTextToSize(v || 'A confirmar', W - 2 * m - labelW - 6);
       const h = Math.max(7, lines.length * 4.2 + 2.8);
+      if (this.y + h > this.H - 20) { this.newPage('Memorial descritivo (continuação)'); pdf.setFont('helvetica', 'normal').setFontSize(8.8); }
       pdf.setFillColor(241, 245, 252).rect(m, this.y, labelW, h, 'F');
       pdf.setDrawColor(215).setLineWidth(0.2).rect(m, this.y, W - 2 * m, h);
       pdf.setTextColor(...blue).setFont('helvetica', 'bold').text(k, m + 3, this.y + 4.8);
@@ -154,18 +156,11 @@ export async function gerarProjetoMemorialPDF(empresa: EmpresaPDF, data: Projeto
     d.pdf.text(d.pdf.splitTextToSize('Representação conceitual. Cotas referentes ao vão informado, sujeito a levantamento. Posição do motor, sentido de enrolamento e folgas superiores/laterais a confirmar.', d.W - 2 * d.m), d.m, d.y);
   });
 
-  const it = data.itens;
   d.newPage('Memorial descritivo');
-  d.heading('02 / Caracterização e componentes');
-  d.table([
-    ['Cortina', findItem(it, /l[aâ]mina|meia.?cana|cortina|perfil/i) ?? 'Lâminas meia-cana em aço galvanizado. Geometria e espessura a confirmar.'],
-    ['Eixo', findItem(it, /eixo|tubo/i) ?? 'Diâmetro, espessura, material, mancais e flecha a calcular.'],
-    ['Motor', findItem(it, /motor/i) ?? 'Fabricante, modelo, capacidade, tensão e freio a confirmar.'],
-    ['Testeiras', findItem(it, /testeira/i) ?? 'Geometria, espessura, reforços e fixações a verificar.'],
-    ['Guias laterais', findItem(it, /guia/i) ?? 'Perfil, material, espessura e profundidade de encaixe a dimensionar.'],
-    ['Soleira inferior', findItem(it, /soleira|fundo|base/i) ?? 'Perfil de fechamento e reforço inferior a especificar.'],
-    ['Comando e segurança', findItem(it, /central|controle|botoeira|nobreak|fim de curso/i) ?? 'Comando, fins de curso, proteção elétrica e operação de emergência a verificar.'],
-  ]);
+  d.heading('02 / Itens do pedido');
+  const ls = data.linhas ?? [];
+  if (!ls.length) d.para('Nenhum item cadastrado no pedido.');
+  else d.table(ls.map(l => [`${fmt(l.quantidade, l.quantidade % 1 ? 2 : 0)} × ${l.nome}`.slice(0, 40), l.descricao || '—'] as [string, string]));
   d.heading('03 / Descrição funcional');
   d.para('O conjunto previsto consiste em cortina metálica articulada que se desloca verticalmente pelas guias e se enrola em eixo superior acionado por motor. Os esforços são transferidos aos suportes e à estrutura existente. A adequação dessa estrutura deverá ser comprovada.');
   d.heading('04 / Limites do documento');

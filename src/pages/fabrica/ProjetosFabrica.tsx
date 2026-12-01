@@ -65,6 +65,7 @@ async function montarDados(p: PedidoRow): Promise<ProjetoPedidoData> {
     numeroPedido: p.numero_pedido ?? "—", dataPedido: p.created_at, valor: p.valor_venda,
     cliente: p.cliente_nome ?? "Cliente", documento: p.cliente_cpf, local: end || "Endereço a confirmar",
     telefone: tel, email, etapa: p.etapa_atual,
+    linhas: (linhas ?? []).map((l: any) => ({ nome: l.nome_produto ?? '', descricao: l.descricao_produto, quantidade: Number(l.quantidade) || 0 })),
     portas, itens,
   };
 }
