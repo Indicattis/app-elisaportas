@@ -9,6 +9,8 @@ export interface ProjetoPedidoData {
   portas: PortaProjeto[]; itens: string[];
   telefone?: string | null; email?: string | null; etapa?: string | null;
   linhas?: { nome: string; descricao?: string | null; quantidade: number }[];
+  /** Optional overrides typed by the user before generating; empty keeps the default text. */
+  atividade?: string | null; descricaoObjeto?: string | null; descricaoFuncional?: string | null;
 }
 
 const blue: [number, number, number] = [30, 64, 175];
@@ -176,7 +178,7 @@ export async function gerarProjetoMemorialPDF(empresa: EmpresaPDF, data: Projeto
   if (!ls.length) d.para('Nenhum item cadastrado no pedido.');
   else d.table(ls.map(l => [`${fmt(l.quantidade, l.quantidade % 1 ? 2 : 0)} × ${l.nome}`.slice(0, 40), l.descricao || '—'] as [string, string]));
   d.heading('03 / Descrição funcional');
-  d.para('O conjunto previsto consiste em cortina metálica articulada que se desloca verticalmente pelas guias e se enrola em eixo superior acionado por motor. Os esforços são transferidos aos suportes e à estrutura existente. A adequação dessa estrutura deverá ser comprovada.');
+  d.para(data.descricaoFuncional?.trim() || 'O conjunto previsto consiste em cortina metálica articulada que se desloca verticalmente pelas guias e se enrola em eixo superior acionado por motor. Os esforços são transferidos aos suportes e à estrutura existente. A adequação dessa estrutura deverá ser comprovada.');
   d.heading('04 / Limites do documento');
   d.para('As características acima são informações do pedido e do solicitante, não resultados de inspeção ou cálculo. Não há comprovação de capacidade do motor, resistência ao vento, estabilidade ou conformidade da instalação.');
 
@@ -200,13 +202,13 @@ export async function gerarMinutaPortaPDF(empresa: EmpresaPDF, data: ProjetoPedi
     ['Contratante', [data.cliente, data.documento].filter(Boolean).join(' — ')],
     ['Local', data.local],
     ['Contrato', [`Pedido #${data.numeroPedido}`, data.valor ? `valor ${money(data.valor)}` : null, data.dataPedido ? `data ${new Date(data.dataPedido).toLocaleDateString('pt-BR')}` : null].filter(Boolean).join(' — ')],
-    ['Atividade', 'Fabricação e fornecimento de porta de enrolar, conforme pedido.'],
+    ['Atividade', data.atividade?.trim() || 'Fabricação e fornecimento de porta de enrolar, conforme pedido.'],
     ['Quantidade', `${String(n).padStart(2, '0')} porta${n === 1 ? '' : 's'} de enrolar; ${fmt(total)} m²`],
   ]);
   d.heading('Descrição do objeto');
   const motor = findItem(data.itens, /motor/i);
   const desc = data.portas.map((p, i) =>
     `${n > 1 ? `Porta ${i + 1}: p` : 'P'}orta de enrolar com dimensões de ${fmt(p.largura)} m × ${fmt(p.altura)} m, área de ${fmt(p.largura * p.altura)} m²${p.cor ? `, pintura ${p.cor}` : ''}`).join('; ');
-  d.para(`${desc || 'Porta de enrolar com dimensões a confirmar'}. Cortina em lâminas de aço galvanizado${motor ? `, acionamento por ${motor}` : ', motorizada'}. Eixo e guias sujeitos a verificação e dimensionamento técnico.`);
+  d.para(data.descricaoObjeto?.trim() || `${desc || 'Porta de enrolar com dimensões a confirmar'}. Cortina em lâminas de aço galvanizado${motor ? `, acionamento por ${motor}` : ', motorizada'}. Eixo e guias sujeitos a verificação e dimensionamento técnico.`);
   return d.pdf.output('blob');
 }

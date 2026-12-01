@@ -8,6 +8,7 @@ import { AnimatedBreadcrumb } from "@/components/AnimatedBreadcrumb";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { EditarDadosProjetoDialog } from "@/components/fabrica/EditarDadosProjetoDialog";
 import { PedidoDetalhesSheet } from "@/components/pedidos/PedidoDetalhesSheet";
 import { cn } from "@/lib/utils";
 import { contarPortasPorTamanho } from "@/lib/portasPorTamanho";
@@ -250,12 +251,19 @@ export default function ProjetosFabrica() {
     staleTime: 5 * 60_000,
   });
 
-  const gerar = async (p: PedidoRow, tipo: Tipo, modo: "ver" | "baixar") => {
+  const [edicao, setEdicao] = useState<{ p: PedidoRow; tipo: Tipo; original: ProjetoPedidoData } | null>(null);
+
+  const abrirEdicao = async (p: PedidoRow, tipo: Tipo) => {
+    setBusy(`${p.id}-${tipo}`);
+    try { setEdicao({ p, tipo, original: await montarDados(p) }); }
+    catch (e) { console.error(e); toast.error("Não foi possível carregar os dados do pedido"); }
+    finally { setBusy(null); }
+  };
+
+  const gerar = async (tipo: Tipo, dados: ProjetoPedidoData, modo: "ver" | "baixar") => {
     if (!empresa) return;
     const win = modo === "ver" ? window.open("", "_blank") : null;
-    setBusy(`${p.id}-${tipo}`);
     try {
-      const dados = await montarDados(p);
       const blob = tipo === "projeto" ? await gerarProjetoMemorialPDF(empresa, dados) : await gerarMinutaPortaPDF(empresa, dados);
       const url = URL.createObjectURL(blob);
       if (win) win.location.href = url;
@@ -269,14 +277,14 @@ export default function ProjetosFabrica() {
       win?.close();
       console.error(e);
       toast.error("Não foi possível gerar o PDF");
-    } finally { setBusy(null); }
+    }
   };
 
   const Acoes = ({ p, tipo, label }: { p: PedidoRow; tipo: Tipo; label: string }) => (
     <div className="flex items-center gap-0.5" onClick={e => e.stopPropagation()}>
       {busy === `${p.id}-${tipo}` ? <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-300" /> : <>
-        <Button size="icon" variant="ghost" className="h-6 w-6 text-white/70 hover:bg-white/10 hover:text-white" title={`Visualizar ${label}`} aria-label={`Visualizar ${label}`} onClick={() => gerar(p, tipo, "ver")}><Eye className="w-3.5 h-3.5" /></Button>
-        <Button size="icon" variant="ghost" className="h-6 w-6 text-white/70 hover:bg-white/10 hover:text-white" title={`Baixar ${label}`} aria-label={`Baixar ${label}`} onClick={() => gerar(p, tipo, "baixar")}><Download className="w-3.5 h-3.5" /></Button>
+        <Button size="icon" variant="ghost" className="h-6 w-6 text-white/70 hover:bg-white/10 hover:text-white" title={`Visualizar ${label}`} aria-label={`Visualizar ${label}`} onClick={() => abrirEdicao(p, tipo)}><Eye className="w-3.5 h-3.5" /></Button>
+        <Button size="icon" variant="ghost" className="h-6 w-6 text-white/70 hover:bg-white/10 hover:text-white" title={`Baixar ${label}`} aria-label={`Baixar ${label}`} onClick={() => abrirEdicao(p, tipo)}><Download className="w-3.5 h-3.5" /></Button>
       </>}
     </div>
   );
@@ -421,6 +429,17 @@ export default function ProjetosFabrica() {
           pedido={pedidoSel}
           open={!!pedidoSel}
           onOpenChange={(open) => !open && setPedidoSel(null)}
+        />
+      )}
+
+      {edicao && (
+        <EditarDadosProjetoDialog
+          open
+          titulo={edicao.tipo === "projeto" ? "Projeto e Memorial" : "Minuta – Porta de enrolar"}
+          tipo={edicao.tipo}
+          original={edicao.original}
+          onOpenChange={(open) => !open && setEdicao(null)}
+          onGerar={(dados, modo) => gerar(edicao.tipo, dados, modo)}
         />
       )}
     </div>
