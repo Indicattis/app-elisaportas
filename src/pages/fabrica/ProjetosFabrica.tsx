@@ -17,6 +17,7 @@ interface PedidoRow {
   endereco_cidade: string | null; endereco_estado: string | null; endereco_cep: string | null;
   etapa_atual: string | null; arquivado: boolean | null; created_at: string | null;
   valor_venda: number | null; venda_id: string | null;
+  cliente_telefone: string | null; cliente_email: string | null;
 }
 
 const PAGE = 50;
@@ -26,7 +27,7 @@ async function fetchAllPedidos(): Promise<PedidoRow[]> {
   const all: PedidoRow[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase.from("pedidos_producao")
-      .select("id,numero_pedido,cliente_nome,cliente_cpf,endereco_rua,endereco_numero,endereco_bairro,endereco_cidade,endereco_estado,endereco_cep,etapa_atual,arquivado,created_at,valor_venda,venda_id")
+      .select("id,numero_pedido,cliente_nome,cliente_cpf,endereco_rua,endereco_numero,endereco_bairro,endereco_cidade,endereco_estado,endereco_cep,etapa_atual,arquivado,created_at,valor_venda,venda_id,cliente_telefone,cliente_email")
       .order("created_at", { ascending: false }).range(from, from + 999);
     if (error) throw error;
     all.push(...(data as PedidoRow[]));
@@ -42,6 +43,11 @@ async function montarDados(p: PedidoRow): Promise<ProjetoPedidoData> {
       : Promise.resolve({ data: [] as any[] }),
     supabase.from("pedido_linhas").select("nome_produto,descricao_produto,quantidade").eq("pedido_id", p.id),
   ]);
+  let tel = p.cliente_telefone, email = p.cliente_email;
+  if ((!tel || !email) && p.venda_id) {
+    const { data: v } = await supabase.from("vendas").select("cliente_telefone,cliente_email").eq("id", p.venda_id).maybeSingle();
+    tel = tel || v?.cliente_telefone || null; email = email || v?.cliente_email || null;
+  }
   const corIds = Array.from(new Set((prods ?? []).map((r: any) => r.cor_id).filter(Boolean)));
   const cores = new Map<string, string>();
   if (corIds.length) {
@@ -58,6 +64,7 @@ async function montarDados(p: PedidoRow): Promise<ProjetoPedidoData> {
   return {
     numeroPedido: p.numero_pedido ?? "—", dataPedido: p.created_at, valor: p.valor_venda,
     cliente: p.cliente_nome ?? "Cliente", documento: p.cliente_cpf, local: end || "Endereço a confirmar",
+    telefone: tel, email, etapa: p.etapa_atual,
     portas, itens,
   };
 }

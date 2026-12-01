@@ -7,6 +7,7 @@ export interface ProjetoPedidoData {
   numeroPedido: string; dataPedido?: string | null; valor?: number | null;
   cliente: string; documento?: string | null; local: string;
   portas: PortaProjeto[]; itens: string[];
+  telefone?: string | null; email?: string | null; etapa?: string | null;
 }
 
 const blue: [number, number, number] = [30, 64, 175];
@@ -54,13 +55,13 @@ class Doc {
   table(rows: [string, string][]) {
     const { pdf, m, W } = this; const labelW = 50;
     rows.forEach(([k, v]) => {
-      pdf.setFont('helvetica', 'normal').setFontSize(9.5);
+      pdf.setFont('helvetica', 'normal').setFontSize(8.8);
       const lines = pdf.splitTextToSize(v || 'A confirmar', W - 2 * m - labelW - 6);
-      const h = Math.max(9, lines.length * 4.6 + 4.4);
+      const h = Math.max(7, lines.length * 4.2 + 2.8);
       pdf.setFillColor(241, 245, 252).rect(m, this.y, labelW, h, 'F');
       pdf.setDrawColor(215).setLineWidth(0.2).rect(m, this.y, W - 2 * m, h);
-      pdf.setTextColor(...blue).setFont('helvetica', 'bold').text(k, m + 3, this.y + 5.8);
-      pdf.setTextColor(30).setFont('helvetica', 'normal').text(lines, m + labelW + 3, this.y + 5.8);
+      pdf.setTextColor(...blue).setFont('helvetica', 'bold').text(k, m + 3, this.y + 4.8);
+      pdf.setTextColor(30).setFont('helvetica', 'normal').text(lines, m + labelW + 3, this.y + 4.8);
       this.y += h;
     });
     this.y += 6;
@@ -72,45 +73,45 @@ class Doc {
   }
 }
 
+const navy: [number, number, number] = [23, 50, 89];
 function drawPorta(d: Doc, p: PortaProjeto) {
   const { pdf, m, W } = d;
-  const boxTop = d.y + 6, boxH = 105, frontW = 115;
-  pdf.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(60);
-  pdf.text('VISTA FRONTAL — ESQUEMÁTICA', m + frontW / 2, d.y + 2, { align: 'center' });
-  pdf.text('VISTA LATERAL', W - m - 30, d.y + 2, { align: 'center' });
-  if (p.largura > 0 && p.altura > 0) {
-    const scale = Math.min((frontW - 30) / p.largura, (boxH - 30) / p.altura);
-    const w = p.largura * scale, h = p.altura * scale;
-    const x = m + 18 + (frontW - 30 - w) / 2, top = boxTop + 8;
-    pdf.setDrawColor(90).setLineWidth(0.3);
-    pdf.setFillColor(190, 190, 190).rect(x, top, w, 9, 'FD');
-    pdf.setFillColor(140, 140, 140).rect(x - 4, top + 9, 4, h - 9, 'FD'); pdf.rect(x + w, top + 9, 4, h - 9, 'FD');
-    pdf.setFillColor(232, 240, 252).rect(x, top + 9, w, h - 9, 'F');
-    pdf.setDrawColor(...blue).setLineWidth(0.15);
-    for (let s = top + 14; s < top + h; s += 4) pdf.line(x, s, x + w, s);
-    pdf.setLineWidth(0.5).line(x, top + h, x + w, top + h);
-    pdf.setTextColor(80).setFont('helvetica', 'normal').setFontSize(7).text('Eixo / conjunto de enrolamento', x + w / 2, top + 5.5, { align: 'center' });
-    const b = top + h; pdf.setDrawColor(50).setLineWidth(0.25);
-    pdf.line(x, b + 3, x + w, b + 3); pdf.line(x, b + 1, x, b + 5); pdf.line(x + w, b + 1, x + w, b + 5);
-    pdf.line(x - 10, top, x - 10, b); pdf.line(x - 12, top, x - 8, top); pdf.line(x - 12, b, x - 8, b);
-    pdf.setTextColor(0).setFont('helvetica', 'bold').setFontSize(9);
-    pdf.text(`${mm(p.largura)} mm`, x + w / 2, b + 9, { align: 'center' });
-    pdf.text(`${mm(p.altura)} mm`, x - 12, top + h / 2, { angle: 90, align: 'center' });
-    pdf.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...gray);
-    pdf.text(`Vão informado: ${fmt(p.largura * p.altura)} m²`, x + w / 2, b + 14, { align: 'center' });
-    pdf.text('Quantidade de lâminas apenas ilustrativa', x + w / 2, b + 18, { align: 'center' });
-    // lateral
-    const lx = W - m - 30, lTop = top;
-    pdf.setDrawColor(90).setLineWidth(0.3).setFillColor(200, 200, 200).circle(lx, lTop + 9, 8, 'FD');
-    pdf.setFillColor(120, 120, 120).rect(lx + 9, lTop + 3, 8, 10, 'FD');
-    pdf.setFillColor(160, 160, 160).rect(lx - 2, lTop + 17, 4, h - 17, 'FD');
-    pdf.setTextColor(60).setFontSize(7);
-    pdf.text('Motor', lx + 13, lTop + 1, { align: 'center' });
-    pdf.text('Enrolamento', lx - 10, lTop + 9, { align: 'right' });
-    pdf.text('Guia lateral', lx + 4, lTop + h / 2, {});
-    pdf.text('Sem escala definida', lx, lTop + h + 6, { align: 'center' });
-  }
-  d.y = boxTop + boxH + 4;
+  const top0 = d.y + 2, frontW = 125, maxH = 68;
+  pdf.setFont('times', 'normal').setFontSize(8.5).setTextColor(...navy);
+  pdf.text('VISTA FRONTAL — ESQUEMÁTICA', m + 10 + frontW / 2, top0, { align: 'center' });
+  pdf.text('VISTA LATERAL', W - m - 18, top0, { align: 'center' });
+  if (!(p.largura > 0 && p.altura > 0)) { d.y = top0 + 10; pdf.text('Medidas a confirmar', m, d.y); d.y += 8; return; }
+  const scale = Math.min(frontW / p.largura, maxH / p.altura);
+  const w = p.largura * scale, h = p.altura * scale;
+  const x = m + 16 + (frontW - w) / 2, top = top0 + 12, cx = 6, gw = 2.5, sol = 3;
+  pdf.setFont('times', 'normal').setFontSize(7).text('Eixo / conjunto de enrolamento', x + w / 2, top - 2, { align: 'center' });
+  pdf.setDrawColor(...navy).setLineWidth(0.3).setFillColor(240, 243, 248).rect(x, top, w, cx, 'FD');
+  pdf.setFillColor(...navy).rect(x + w, top + 1, 8, cx - 2, 'F');
+  pdf.text('Motor', x + w + 4, top - 2, { align: 'center' });
+  const ct = top + cx, cb = top + h;
+  pdf.rect(x, ct, gw, h - cx, 'F'); pdf.rect(x + w - gw, ct, gw, h - cx, 'F');
+  pdf.rect(x, cb - sol, w, sol, 'F');
+  pdf.setLineWidth(0.25);
+  for (let s = ct + 2; s < cb - sol; s += 2.2) pdf.line(x + gw, s, x + w - gw, s);
+  // cotas
+  pdf.setDrawColor(...navy).setLineWidth(0.25);
+  const dy = cb + 5; pdf.line(x, dy, x + w, dy); pdf.line(x, dy - 2, x, dy + 2); pdf.line(x + w, dy - 2, x + w, dy + 2);
+  const dx = x - 8; pdf.line(dx, top, dx, cb); pdf.line(dx - 2, top, dx + 2, top); pdf.line(dx - 2, cb, dx + 2, cb);
+  pdf.setTextColor(...navy).setFontSize(8);
+  pdf.text(`${mm(p.largura)} mm`, x + w / 2, dy + 4.5, { align: 'center' });
+  pdf.text([mm(p.altura), 'mm'], dx - 2, (top + cb) / 2, { align: 'right' });
+  pdf.setFontSize(7.5);
+  pdf.text(`Vão informado: ${fmt(p.largura * p.altura)} m²`, x + 6, dy + 11);
+  pdf.text('Quantidade de lâminas apenas ilustrativa', x + 6, dy + 15);
+  // lateral
+  const lx = W - m - 26;
+  pdf.setFillColor(240, 243, 248).circle(lx, top + 6, 7, 'FD'); pdf.circle(lx, top + 6, 2.2, 'S');
+  pdf.line(lx + 5, top + 12, lx + 5, cb); pdf.line(lx + 6.5, top + 12, lx + 6.5, cb);
+  pdf.line(lx - 4, cb, lx + 16, cb);
+  pdf.setFontSize(7);
+  pdf.text('Enrolamento', lx + 9, top + 18); pdf.text(['Guia lateral', 'a dimensionar'], lx + 9, top + 26);
+  pdf.text('Sem escala definida', lx + 5, cb + 6, { align: 'center' });
+  d.y = dy + 20;
 }
 
 async function setup(empresa: EmpresaPDF) {
@@ -127,10 +128,24 @@ export async function gerarProjetoMemorialPDF(empresa: EmpresaPDF, data: Projeto
   const portas = data.portas.length ? data.portas : [{ largura: 0, altura: 0 }];
   portas.forEach((p, i) => {
     d.newPage('Projeto técnico preliminar', `Porta de enrolar ${portas.length > 1 ? `${i + 1} de ${portas.length} ` : ''}| Pedido #${data.numeroPedido} | ${data.local}`);
+    const dt = data.dataPedido ? new Date(data.dataPedido).toLocaleDateString('pt-BR') : '';
+    d.heading('Pedido');
     d.table([
+      ['Pedido / data', [`#${data.numeroPedido}`, dt].filter(Boolean).join(' — ')],
+      ['Etapa / valor', [data.etapa?.replace(/_/g, ' '), data.valor ? money(data.valor) : null].filter(Boolean).join(' — ')],
+      ['Total do pedido', `${data.portas.length} porta(s) — ${fmt(area(data.portas))} m²`],
       ['Executora', `${empresa.nome} — CNPJ ${empresa.cnpj}`],
-      ['Contratante', [data.cliente, data.documento].filter(Boolean).join(' — ')],
-      ['Dimensões informadas', p.largura > 0 ? dimsTxt(p) : 'A confirmar'],
+    ]);
+    d.y -= 1; d.heading('Cliente');
+    d.table([
+      ['Nome / documento', [data.cliente, data.documento].filter(Boolean).join(' — ')],
+      ['Contato', [data.telefone, data.email].filter(Boolean).join(' — ')],
+      ['Endereço', data.local],
+    ]);
+    d.y -= 1; d.heading(`Porta ${i + 1} de ${portas.length}`);
+    d.table([
+      ['Descrição', p.descricao || 'Porta de enrolar'],
+      ['Dimensões', p.largura > 0 ? dimsTxt(p) : ''],
       ['Acabamento', p.cor ? `Pintura ${p.cor}` : 'Sem pintura / a confirmar'],
     ]);
     d.heading('01 / Prancha de conjunto');
