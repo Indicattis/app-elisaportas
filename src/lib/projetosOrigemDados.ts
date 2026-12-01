@@ -19,3 +19,11 @@ export function coresVendaProjeto(
   }
   return [...cores.values()];
 }
+/** Cidade final: cliente/venda já resolvidos; usa o endereço do pedido só quando nada foi encontrado. */
+export function cidadeProjeto(
+  resolvida: string | null | undefined,
+  pedido: { endereco_cidade: string | null; endereco_estado: string | null },
+): string {
+  if (resolvida && resolvida !== "—") return resolvida;
+  return [pedido.endereco_cidade, pedido.endereco_estado].filter(Boolean).join("/") || "—";
+}

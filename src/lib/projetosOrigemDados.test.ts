@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cidadeClienteProjeto, coresVendaProjeto } from "./projetosOrigemDados";
+import { cidadeClienteProjeto, cidadeProjeto, coresVendaProjeto } from "./projetosOrigemDados";
 
 describe("origem dos dados de projetos", () => {
   it("usa a cidade do cliente em vez da cidade da venda", () => {
@@ -22,5 +22,12 @@ describe("origem dos dados de projetos", () => {
       ["azul", { nome: "Azul", hex: "#0000FF" }],
       ["branco", { nome: "Branco", hex: "#FFFFFF" }],
     ]))).toEqual([{ nome: "Azul", hex: "#0000FF" }, { nome: "Branco", hex: "#FFFFFF" }]);
+  });
+});
+describe("cidadeProjeto", () => {
+  it("usa o endereço do pedido só quando cliente e venda não têm cidade", () => {
+    expect(cidadeProjeto("Caxias do Sul/RS", { endereco_cidade: "Farroupilha", endereco_estado: "RS" })).toBe("Caxias do Sul/RS");
+    expect(cidadeProjeto("—", { endereco_cidade: "Farroupilha", endereco_estado: "RS" })).toBe("Farroupilha/RS");
+    expect(cidadeProjeto(null, { endereco_cidade: null, endereco_estado: null })).toBe("—");
   });
 });

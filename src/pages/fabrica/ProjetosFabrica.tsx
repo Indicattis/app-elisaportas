@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { contarPortasPorTamanho } from "@/lib/portasPorTamanho";
-import { cidadeClienteProjeto, coresVendaProjeto } from "@/lib/projetosOrigemDados";
+import { cidadeClienteProjeto, cidadeProjeto, coresVendaProjeto } from "@/lib/projetosOrigemDados";
 import { ETAPAS_CONFIG, type EtapaPedido } from "@/types/pedidoEtapa";
 import {
   gerarMinutaPortaPDF, gerarProjetoMemorialPDF, type EmpresaPDF, type ProjetoPedidoData,
@@ -67,10 +67,13 @@ async function fetchColunas(rows: PedidoRow[]): Promise<Record<string, ColunasPe
   const usuarios = new Map<string, { nome: string; foto: string | null }>();
   const cores = new Map<string, { nome: string; hex: string | null }>();
 
+  const falhas: string[] = [];
+  const registrar = (parte: string, e: unknown) => { falhas.push(parte); console.error(`[Projetos] falha ao carregar ${parte}`, e); };
+
   if (vendaIds.length) {
-    const [prods, vendasResult, coresResult] = await Promise.all([
+    const [prodsR, vendasR, coresR] = await Promise.allSettled([
       (async () => {
-        const produtos = [];
+        const produtos: any[] = [];
         for (let from = 0; ; from += 1000) {
           const { data, error } = await supabase.from("produtos_vendas")
             .select("id,venda_id,tipo_produto,largura,altura,quantidade,cor_id")
@@ -81,32 +84,40 @@ async function fetchColunas(rows: PedidoRow[]): Promise<Record<string, ColunasPe
         }
         return produtos;
       })(),
-      supabase.from("vendas").select("id,atendente_id,cliente_id,cidade,estado").in("id", vendaIds),
-      supabase.from("catalogo_cores").select("id,nome,codigo_hex"),
+      (async () => {
+        const { data, error } = await supabase.from("vendas").select("id,atendente_id,cliente_id,cidade,estado").in("id", vendaIds);
+        if (error) throw error;
+        return data ?? [];
+      })(),
+      (async () => {
+        const { data, error } = await supabase.from("catalogo_cores").select("id,nome,codigo_hex");
+        if (error) throw error;
+        return data ?? [];
+      })(),
     ]);
-    if (vendasResult.error) throw vendasResult.error;
-    if (coresResult.error) throw coresResult.error;
-    const vendas = vendasResult.data ?? [];
-    const coresCat = coresResult.data ?? [];
-    const clienteIds = [...new Set(vendas.flatMap(v => v.cliente_id ? [v.cliente_id] : []))];
+    const prods = prodsR.status === "fulfilled" ? prodsR.value : (registrar("itens da venda", prodsR.reason), []);
+    const vendas = vendasR.status === "fulfilled" ? vendasR.value : (registrar("vendas", vendasR.reason), []);
+    const coresCat = coresR.status === "fulfilled" ? coresR.value : (registrar("cores", coresR.reason), []);
+
+    const clientesPorId = new Map<string, { cidade: string | null; estado: string | null }>();
+    const clienteIds = [...new Set(vendas.flatMap((v: any) => v.cliente_id ? [v.cliente_id] : []))];
     if (clienteIds.length) {
       const { data: clientes, error } = await supabase.from("clientes").select("id,cidade,estado").in("id", clienteIds);
-      if (error) throw error;
-      const clientesPorId = new Map((clientes ?? []).map(c => [c.id, c]));
-      vendas.forEach(v => cidadesPorVenda.set(v.id, cidadeClienteProjeto(v.cliente_id ? clientesPorId.get(v.cliente_id) : null, v)));
-    } else {
-      vendas.forEach(v => cidadesPorVenda.set(v.id, cidadeClienteProjeto(null, v)));
+      if (error) registrar("clientes", error);
+      (clientes ?? []).forEach((c: any) => clientesPorId.set(c.id, c));
     }
-    (coresCat ?? []).forEach(c => cores.set(c.id, { nome: c.nome, hex: c.codigo_hex ?? null }));
-    (prods ?? []).forEach((p: any) => {
+    vendas.forEach((v: any) => cidadesPorVenda.set(v.id, cidadeClienteProjeto(v.cliente_id ? clientesPorId.get(v.cliente_id) : null, v)));
+    coresCat.forEach((c: any) => cores.set(c.id, { nome: c.nome, hex: c.codigo_hex ?? null }));
+    prods.forEach((p: any) => {
       const arr = prodsPorVenda.get(p.venda_id) ?? [];
       arr.push(p);
       prodsPorVenda.set(p.venda_id, arr);
     });
-    (vendas ?? []).forEach((v: any) => atendentePorVenda.set(v.id, v.atendente_id ?? null));
+    vendas.forEach((v: any) => atendentePorVenda.set(v.id, v.atendente_id ?? null));
     const atIds = Array.from(new Set(Array.from(atendentePorVenda.values()).filter(Boolean) as string[]));
     if (atIds.length) {
-      const { data: users } = await supabase.from("admin_users").select("user_id,nome,foto_perfil_url").in("user_id", atIds);
+      const { data: users, error } = await supabase.from("admin_users").select("user_id,nome,foto_perfil_url").in("user_id", atIds);
+      if (error) registrar("vendedores", error);
       (users ?? []).forEach((u: any) => {
         if (u.user_id) usuarios.set(u.user_id, { nome: u.nome, foto: u.foto_perfil_url ?? null });
       });
@@ -118,12 +129,13 @@ async function fetchColunas(rows: PedidoRow[]): Promise<Record<string, ColunasPe
     const portas = contarPortasPorTamanho(prods.filter(p => p.tipo_produto === "porta_enrolar"));
     const at = r.venda_id ? atendentePorVenda.get(r.venda_id) ?? null : null;
     out[r.id] = {
-      cidade: r.venda_id ? cidadesPorVenda.get(r.venda_id) ?? "—" : "—",
+      cidade: cidadeProjeto(r.venda_id ? cidadesPorVenda.get(r.venda_id) : null, r),
       cores: coresVendaProjeto(prods, cores),
       portas,
       vendedor: at ? usuarios.get(at) ?? null : null,
     };
   });
+  if (falhas.length) toast.warning(`Não foi possível carregar: ${[...new Set(falhas)].join(", ")}`, { id: "projetos-colunas" });
   return out;
 }
 
