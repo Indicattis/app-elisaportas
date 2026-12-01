@@ -1,0 +1,1 @@
+UPDATE public.app_routes SET interface = 'padrao' WHERE key IN ('fabrica_projetos','fabrica_controle_fornadas');
