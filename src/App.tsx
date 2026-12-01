@@ -366,6 +366,7 @@ import AuditoriaEstoque from "./pages/estoque/AuditoriaEstoque";
 
 // Hub Administrativo Minimalista
 import AdministrativoHub from "./pages/administrativo/AdministrativoHub";
+import ProcessosPage from "./pages/administrativo/ProcessosPage";
 import PedidosAdminMinimalista from "./pages/administrativo/PedidosAdminMinimalista";
 import PedidoViewMinimalista from "./pages/administrativo/PedidoViewMinimalista";
 import FinanceiroHub from "./pages/administrativo/FinanceiroHub";
@@ -727,6 +728,7 @@ const App = () => (
                 
 
                 {/* Hub RH/DP Minimalista */}
+                <Route path="/administrativo/processos" element={<ProtectedRoute routeKey="administrativo_hub"><ProcessosPage /></ProtectedRoute>} />
                 <Route path="/administrativo/rh-dp" element={<ProtectedRoute routeKey="administrativo_hub"><RhDpHub /></ProtectedRoute>} />
                 <Route path="/administrativo/rh-dp/colaboradores" element={<ProtectedRoute routeKey="administrativo_hub"><ColaboradoresMinimalista /></ProtectedRoute>} />
                 <Route path="/administrativo/rh-dp/colaboradores/novo" element={<ProtectedRoute routeKey="administrativo_hub"><NovoColaborador /></ProtectedRoute>} />

@@ -1,0 +1,16 @@
+CREATE TABLE public.processos (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), nome text NOT NULL, descricao text, created_by uuid, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.processo_etapas (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), processo_id uuid NOT NULL REFERENCES public.processos(id) ON DELETE CASCADE, ordem integer NOT NULL DEFAULT 0, titulo text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.processo_cargos (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), processo_id uuid NOT NULL REFERENCES public.processos(id) ON DELETE CASCADE, role_key text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (processo_id, role_key));
+CREATE INDEX processo_etapas_processo_idx ON public.processo_etapas(processo_id, ordem);
+CREATE INDEX processo_cargos_processo_idx ON public.processo_cargos(processo_id);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.processos, public.processo_etapas, public.processo_cargos TO authenticated;
+GRANT ALL ON public.processos, public.processo_etapas, public.processo_cargos TO service_role;
+ALTER TABLE public.processos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.processo_etapas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.processo_cargos ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Autenticados gerenciam processos" ON public.processos FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Autenticados gerenciam etapas" ON public.processo_etapas FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE POLICY "Autenticados gerenciam cargos de processo" ON public.processo_cargos FOR ALL TO authenticated USING (auth.uid() IS NOT NULL) WITH CHECK (auth.uid() IS NOT NULL);
+CREATE OR REPLACE FUNCTION public.processos_set_updated_at() RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$ BEGIN NEW.updated_at = now(); RETURN NEW; END; $$;
+CREATE TRIGGER processos_updated BEFORE UPDATE ON public.processos FOR EACH ROW EXECUTE FUNCTION public.processos_set_updated_at();
+CREATE TRIGGER processo_etapas_updated BEFORE UPDATE ON public.processo_etapas FOR EACH ROW EXECUTE FUNCTION public.processos_set_updated_at();
