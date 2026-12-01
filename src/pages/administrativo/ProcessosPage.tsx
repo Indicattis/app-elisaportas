@@ -292,6 +292,22 @@ export default function ProcessosPage() {
                 )}
               </div>
 
+              {renomear !== null && (<div className="rounded-lg border border-white/10 bg-white/5 p-3">
+                <h3 className="text-sm uppercase tracking-wide text-white/50 mb-2">Cargos vinculados</h3>
+                <div className="flex flex-wrap gap-2">
+                  {(cargosQ.data ?? []).map((c) => {
+                    const on = vinculos.includes(c.key);
+                    return (
+                      <Badge key={c.key} onClick={() => toggleCargo.mutate(c.key)} variant="outline"
+                        className={`cursor-pointer ${on ? "bg-blue-500/30 border-blue-400/50 text-white" : "border-white/15 text-white/60 hover:bg-white/5"}`}>
+                        {on && <Check className="h-3 w-3 mr-1" />}{c.label}
+                      </Badge>
+                    );
+                  })}
+                  {cargosQ.isError && <p className="text-sm text-red-400">Erro ao carregar cargos.</p>}
+                </div>
+              </div>)}
+
               <div>
                 <h3 className="text-sm uppercase tracking-wide text-white/50 mb-2">Subprocessos</h3>
                 {etapasQ.isLoading && <p className="text-sm text-white/50">Carregando...</p>}
@@ -336,22 +352,6 @@ export default function ProcessosPage() {
                       {t.label}
                     </button>
                   ))}
-                </div>
-              </div>
-
-              <div>
-                <h3 className="text-sm uppercase tracking-wide text-white/50 mb-2">Cargos vinculados</h3>
-                <div className="flex flex-wrap gap-2">
-                  {(cargosQ.data ?? []).map((c) => {
-                    const on = vinculos.includes(c.key);
-                    return (
-                      <Badge key={c.key} onClick={() => toggleCargo.mutate(c.key)} variant="outline"
-                        className={`cursor-pointer ${on ? "bg-blue-500/30 border-blue-400/50 text-white" : "border-white/15 text-white/60 hover:bg-white/5"}`}>
-                        {on && <Check className="h-3 w-3 mr-1" />}{c.label}
-                      </Badge>
-                    );
-                  })}
-                  {cargosQ.isError && <p className="text-sm text-red-400">Erro ao carregar cargos.</p>}
                 </div>
               </div>
             </div>
