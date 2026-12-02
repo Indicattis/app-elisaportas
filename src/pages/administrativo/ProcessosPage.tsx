@@ -253,7 +253,9 @@ export default function ProcessosPage() {
               <button key={p.id} onClick={() => setParam("p", p.id)}
                 className={`w-full text-left px-3 py-2 rounded-lg flex justify-between items-center transition ${p.id === selId ? "bg-blue-500/20 border border-blue-400/30" : "hover:bg-white/5 border border-transparent"}`}>
                 <span className="truncate flex items-center gap-2"><span className={`text-[10px] px-1.5 py-0.5 rounded border ${tipoInfo(p.tipo).cls}`}>{tipoInfo(p.tipo).label}</span>{p.nome}</span>
-                <span className="text-xs text-white/50">{contagemQ.data?.[p.id] ?? 0} subprocessos</span>
+                {(contagemQ.data?.[p.id] ?? 0) > 0 && (
+                  <span className="text-[11px] text-white/40 tabular-nums shrink-0">{contagemQ.data?.[p.id]}</span>
+                )}
               </button>
             ))}
             {!processosQ.isLoading && filtrados.length === 0 && <p className="text-sm text-white/40 px-1">Nenhum processo.</p>}
@@ -326,7 +328,7 @@ export default function ProcessosPage() {
                           }}
                           onBlur={() => setEditId(null)} className="h-8 bg-white/5 border-white/10" />
                       ) : (
-                        <span className="flex-1 cursor-text" onClick={() => { setEditId(e.id); setEditTxt(e.titulo); }}>{e.titulo}<span className="ml-2 text-xs text-white/40">{subCountQ.data?.[e.id] ?? 0} etapas</span></span>
+                        <span className="flex-1 cursor-text" onClick={() => { setEditId(e.id); setEditTxt(e.titulo); }}>{e.titulo}{(subCountQ.data?.[e.id] ?? 0) > 0 && <span className="ml-2 text-[11px] text-white/40 tabular-nums">{subCountQ.data?.[e.id]}</span>}</span>
                       )}
                       <SubprocessoColaboradores subId={e.id} />
                       <TipoBadge tipo={e.tipo} onChange={(t) => mudarTipoEtapa.mutate({ id: e.id, tipo: t })} />
