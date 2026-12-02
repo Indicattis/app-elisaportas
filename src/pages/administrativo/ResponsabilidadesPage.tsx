@@ -7,12 +7,7 @@ import { AnimatedBreadcrumb } from "@/components/AnimatedBreadcrumb";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { tipoInfo } from "@/lib/processosTipos";
-
-const db = supabase as any;
-
-type Sub = { id: string; processo_id: string; titulo: string; ordem: number; tipo: string };
-type Proc = { id: string; nome: string; tipo: string };
-type Etapa = { id: string; subprocesso_id: string; titulo: string; ordem: number };
+import { buscarProcessosColaborador } from "@/lib/colaboradorProcessos";
 
 function Tag({ tipo }: { tipo: string }) {
   const i = tipoInfo(tipo);
@@ -47,36 +42,7 @@ export default function ResponsabilidadesPage() {
   const { data: grupos = [], isLoading } = useQuery({
     queryKey: ["responsabilidades-subprocessos", userId],
     enabled: !!userId,
-    queryFn: async () => {
-      const { data: links, error } = await db
-        .from("processo_subprocesso_colaboradores")
-        .select("subprocesso_id")
-        .eq("user_id", userId);
-      if (error) throw error;
-      const subIds: string[] = (links ?? []).map((l: any) => l.subprocesso_id);
-      if (!subIds.length) return [];
-      const { data: subs, error: e2 } = await db
-        .from("processo_etapas")
-        .select("id, processo_id, titulo, ordem, tipo")
-        .in("id", subIds)
-        .order("ordem");
-      if (e2) throw e2;
-      const procIds = [...new Set((subs as Sub[]).map((s) => s.processo_id))];
-      const [{ data: procs, error: e3 }, { data: etapas, error: e4 }] = await Promise.all([
-        db.from("processos").select("id, nome, tipo").in("id", procIds),
-        db.from("processo_subetapas").select("id, subprocesso_id, titulo, ordem").in("subprocesso_id", subIds).order("ordem"),
-      ]);
-      if (e3) throw e3;
-      if (e4) throw e4;
-      return ((procs ?? []) as Proc[])
-        .sort((a, b) => a.nome.localeCompare(b.nome))
-        .map((p) => ({
-          ...p,
-          subs: (subs as Sub[])
-            .filter((s) => s.processo_id === p.id)
-            .map((s) => ({ ...s, etapas: ((etapas ?? []) as Etapa[]).filter((e) => e.subprocesso_id === s.id) })),
-        }));
-    },
+    queryFn: () => buscarProcessosColaborador(userId ?? ""),
   });
 
   return (

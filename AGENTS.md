@@ -10,3 +10,4 @@
 - Project listing source resolution uses a tested helper for customer location and sale-item colors; keeping resolution separate prevents order installation addresses and door-only filters from leaking into these columns.
 
 - Processos: hierarchy processo → subprocesso (table processo_etapas) → etapa (processo_subetapas); legacy table kept to preserve existing rows.
+- Home's personal process panel and Responsibilities share the collaborator-scoped loader and query key; this keeps assigned subprocesses and steps consistent across both views.

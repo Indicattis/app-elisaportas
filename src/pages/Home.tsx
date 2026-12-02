@@ -15,6 +15,7 @@ import { AnimatedBreadcrumb } from "@/components/AnimatedBreadcrumb";
 import { DelayedParticles } from "@/components/DelayedParticles";
 import { MinhasTarefasFullscreen } from "@/components/MinhasTarefasFullscreen";
 import { useTheme } from "@/components/ThemeProvider";
+import { MeusProcessosPanel } from "@/components/home/MeusProcessosPanel";
 
 
 // Mapeamento de path para prefixo de route_key no banco
@@ -282,6 +283,7 @@ export default function Home() {
       )}
 
       <MinhasTarefasFullscreen open={minhasTarefasOpen} onOpenChange={setMinhasTarefasOpen} />
+      <MeusProcessosPanel />
 
       {/* Conteúdo centralizado */}
       <div className="relative z-10 flex flex-col items-center px-6 py-10 w-full max-w-md">
