@@ -11,3 +11,4 @@
 
 - Processos: hierarchy processo → subprocesso (table processo_etapas) → etapa (processo_subetapas); legacy table kept to preserve existing rows.
 - Home's personal process panel and Responsibilities share the collaborator-scoped loader and query key; this keeps assigned subprocesses and steps consistent across both views.
+- Direction sales hub, listing, item report, details and editing use `direcao_vendas` with `direcao_hub` as a legacy alternative; granular sales access must not require the entire Direction hub.
