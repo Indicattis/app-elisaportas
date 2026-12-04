@@ -7,13 +7,13 @@ import { DelayedParticles } from '@/components/DelayedParticles';
 import { useBulkRouteAccess } from '@/hooks/useBulkRouteAccess';
 
 const menuItems = [
-  { label: 'Todas as Vendas', icon: ShoppingCart, path: '/direcao/vendas/todas', routePrefix: 'direcao_vendas' },
+  { label: 'Todas as Vendas', icon: ShoppingCart, path: '/direcao/vendas/todas', routePrefix: 'direcao_vendas_todas' },
   { label: 'Tabela de Preços', icon: DollarSign, path: '/direcao/vendas/tabela-precos', routePrefix: 'direcao_tabela_precos' },
-  { label: 'Clientes', icon: Users, path: '/direcao/vendas/clientes', routePrefix: 'direcao_vendas' },
-  { label: 'Parceiros', icon: Handshake, path: '/direcao/vendas/parceiros', routePrefix: 'direcao_vendas' },
-  { label: 'Requisições Representantes', icon: FileText, path: '/direcao/vendas/requisicoes-representantes', routePrefix: 'direcao_vendas', variant: 'orange' as const },
-  { label: 'Contratos', icon: FileSignature, path: '/direcao/vendas/contratos', routePrefix: 'direcao_vendas' },
-  { label: 'Regras de Vendas', icon: BookOpen, path: '/direcao/vendas/regras', routePrefix: 'direcao_vendas' },
+  { label: 'Clientes', icon: Users, path: '/direcao/vendas/clientes', routePrefix: 'direcao_clientes' },
+  { label: 'Parceiros', icon: Handshake, path: '/direcao/vendas/parceiros', routePrefix: 'direcao_vendas_parceiros' },
+  { label: 'Requisições Representantes', icon: FileText, path: '/direcao/vendas/requisicoes-representantes', routePrefix: 'direcao_vendas_requisicoes_representantes', variant: 'orange' as const },
+  { label: 'Contratos', icon: FileSignature, path: '/direcao/vendas/contratos', routePrefix: 'direcao_vendas_contratos' },
+  { label: 'Regras de Vendas', icon: BookOpen, path: '/direcao/vendas/regras', routePrefix: 'direcao_vendas_regras' },
   { label: 'CRM', icon: ExternalLink, path: 'https://crm.elisaportas.com', external: true as const, variant: 'slate' as const },
 ];
 
@@ -21,7 +21,7 @@ export default function VendasHubDirecao() {
   const navigate = useNavigate();
   const [mounted, setMounted] = useState(false);
 
-  const prefixes = menuItems.filter(i => !(i as any).external && i.routePrefix).map(i => i.routePrefix!);
+  const prefixes = menuItems.flatMap(i => !(i as any).external && i.routePrefix ? [i.routePrefix] : []);
   const { data: accessMap } = useBulkRouteAccess(prefixes);
 
   useEffect(() => {

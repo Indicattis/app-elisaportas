@@ -541,18 +541,18 @@ const App = () => (
                 {/* Hub da Direção Minimalista */}
                 <Route path="/direcao" element={<ProtectedRoute routeKeyPrefix="direcao_"><DirecaoHub /></ProtectedRoute>} />
                 <Route path="/direcao/vendas" element={<ProtectedRoute routeKey="direcao_vendas" alternativeRouteKeys={['direcao_hub']}><VendasHubDirecao /></ProtectedRoute>} />
-                <Route path="/direcao/vendas/todas" element={<ProtectedRoute routeKey="direcao_vendas" alternativeRouteKeys={['direcao_hub']}><VendasDirecao /></ProtectedRoute>} />
-                <Route path="/direcao/vendas/relatorio-itens-avulsos" element={<ProtectedRoute routeKey="direcao_vendas" alternativeRouteKeys={['direcao_hub']}><RelatorioItensAvulsos /></ProtectedRoute>} />
-                <Route path="/direcao/vendas/parceiros" element={<ProtectedRoute routeKey="direcao_vendas"><ParceirosDirecao /></ProtectedRoute>} />
-                <Route path="/direcao/vendas/requisicoes-representantes" element={<ProtectedRoute routeKey="direcao_vendas"><RequisicoesRepresentantesDirecao /></ProtectedRoute>} />
-                <Route path="/direcao/vendas/contratos" element={<ProtectedRoute routeKey="direcao_vendas"><ContratosVendasHub /></ProtectedRoute>} />
-                <Route path="/direcao/vendas/contratos/historico" element={<ProtectedRoute routeKey="direcao_vendas"><HistoricoContratos /></ProtectedRoute>} />
+                <Route path="/direcao/vendas/todas" element={<ProtectedRoute routeKey="direcao_vendas_todas"><VendasDirecao /></ProtectedRoute>} />
+                <Route path="/direcao/vendas/relatorio-itens-avulsos" element={<ProtectedRoute routeKey="direcao_vendas_relatorio_itens_avulsos"><RelatorioItensAvulsos /></ProtectedRoute>} />
+                <Route path="/direcao/vendas/parceiros" element={<ProtectedRoute routeKey="direcao_vendas_parceiros"><ParceirosDirecao /></ProtectedRoute>} />
+                <Route path="/direcao/vendas/requisicoes-representantes" element={<ProtectedRoute routeKey="direcao_vendas_requisicoes_representantes"><RequisicoesRepresentantesDirecao /></ProtectedRoute>} />
+                <Route path="/direcao/vendas/contratos" element={<ProtectedRoute routeKey="direcao_vendas_contratos" alternativeRouteKeys={['direcao_vendas_contratos_historico']}><ContratosVendasHub /></ProtectedRoute>} />
+                <Route path="/direcao/vendas/contratos/historico" element={<ProtectedRoute routeKey="direcao_vendas_contratos_historico"><HistoricoContratos /></ProtectedRoute>} />
                 <Route path="/direcao/estrategia/precos/regras-vendas" element={<ProtectedRoute routeKey="direcao_regras_vendas"><RegrasVendasDirecao /></ProtectedRoute>} />
-                <Route path="/direcao/vendas/clientes" element={<ProtectedRoute routeKey="direcao_vendas"><ClientesDirecao /></ProtectedRoute>} />
+                <Route path="/direcao/vendas/clientes" element={<ProtectedRoute routeKey="direcao_clientes"><ClientesDirecao /></ProtectedRoute>} />
                 <Route path="/direcao/vendas/tabela-precos" element={<ProtectedRoute routeKey="direcao_tabela_precos"><TabelaPrecos readOnly /></ProtectedRoute>} />
-                <Route path="/direcao/vendas/regras" element={<ProtectedRoute routeKey="direcao_vendas"><RegrasVendasView /></ProtectedRoute>} />
-                <Route path="/direcao/vendas/:id" element={<ProtectedRoute routeKey="direcao_vendas" alternativeRouteKeys={['direcao_hub']}><VendaDetalhesDirecao /></ProtectedRoute>} />
-                <Route path="/direcao/vendas/:id/editar" element={<ProtectedRoute routeKey="direcao_vendas" alternativeRouteKeys={['direcao_hub']}><VendaEditarDirecao /></ProtectedRoute>} />
+                <Route path="/direcao/vendas/regras" element={<ProtectedRoute routeKey="direcao_vendas_regras"><RegrasVendasView /></ProtectedRoute>} />
+                <Route path="/direcao/vendas/:id" element={<ProtectedRoute routeKey="direcao_vendas_detalhes"><VendaDetalhesDirecao /></ProtectedRoute>} />
+                <Route path="/direcao/vendas/:id/editar" element={<ProtectedRoute routeKey="direcao_vendas_editar"><VendaEditarDirecao /></ProtectedRoute>} />
                 <Route path="/direcao/faturamento" element={<ProtectedRoute routeKey="direcao_hub"><FaturamentoDirecao /></ProtectedRoute>} />
                 <Route path="/direcao/financeiro" element={<ProtectedRoute routeKey="direcao_hub"><DirecaoFinanceiroHub /></ProtectedRoute>} />
                 <Route path="/direcao/faturamento/venda/:id" element={<ProtectedRoute routeKey="direcao_hub"><FaturamentoVendaDirecao /></ProtectedRoute>} />
