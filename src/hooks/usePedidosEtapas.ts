@@ -760,6 +760,17 @@ export function usePedidosEtapas(etapa?: EtapaPedido) {
             .select('concluida, tipo_ordem')
             .eq('pedido_id', pedidoId)
             .in('tipo_ordem', ['soldagem', 'perfiladeira', 'separacao']);
+
+          if (!linhasProducao || linhasProducao.length === 0) {
+            const { count: linhasPedidoProducao } = await supabase
+              .from('pedido_linhas')
+              .select('id', { count: 'exact', head: true })
+              .eq('pedido_id', pedidoId)
+              .in('categoria_linha', ['solda', 'perfiladeira', 'separacao']);
+            if ((linhasPedidoProducao ?? 0) > 0) {
+              throw new Error('As ordens de produção deste pedido não foram geradas. Retroceda o pedido e tente novamente.');
+            }
+          }
           
           if (linhasProducao && linhasProducao.length > 0) {
             // Filtrar linhas não concluídas, ignorando tipos cuja ordem principal já está concluída

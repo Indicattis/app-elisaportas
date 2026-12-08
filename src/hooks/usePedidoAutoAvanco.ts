@@ -26,8 +26,19 @@ export function usePedidoAutoAvanco() {
 
       if (linhasError) throw linhasError;
       
-      // Se não há linhas, considerar como concluída
-      if (!linhas || linhas.length === 0) return true;
+      // Sem linhas nas ordens: só libera se o pedido realmente não tem itens de produção
+      if (!linhas || linhas.length === 0) {
+        const { count } = await supabase
+          .from('pedido_linhas')
+          .select('id', { count: 'exact', head: true })
+          .eq('pedido_id', pedidoId)
+          .in('categoria_linha', ['solda', 'perfiladeira', 'separacao']);
+        if ((count ?? 0) > 0) {
+          motivoRef.current = 'As ordens de produção deste pedido não foram geradas';
+          return false;
+        }
+        return true;
+      }
 
       // Verificar se todas as linhas estão concluídas
       const pendentes = linhas.filter(linha => linha.concluida !== true).length;
@@ -122,8 +133,19 @@ export function usePedidoAutoAvanco() {
 
       if (error) throw error;
       
-      // Se não há linhas, considerar como concluída
-      if (!linhas || linhas.length === 0) return true;
+      // Sem linhas nas ordens: só libera se o pedido realmente não tem itens de produção
+      if (!linhas || linhas.length === 0) {
+        const { count } = await supabase
+          .from('pedido_linhas')
+          .select('id', { count: 'exact', head: true })
+          .eq('pedido_id', pedidoId)
+          .in('categoria_linha', ['solda', 'perfiladeira', 'separacao']);
+        if ((count ?? 0) > 0) {
+          motivoRef.current = 'As ordens de produção deste pedido não foram geradas';
+          return false;
+        }
+        return true;
+      }
 
       return linhas.every(linha => linha.concluida === true);
     } catch (error) {
@@ -152,8 +174,19 @@ export function usePedidoAutoAvanco() {
 
       if (error) throw error;
       
-      // Se não há linhas, considerar como concluída
-      if (!linhas || linhas.length === 0) return true;
+      // Sem linhas nas ordens: só libera se o pedido realmente não tem itens de produção
+      if (!linhas || linhas.length === 0) {
+        const { count } = await supabase
+          .from('pedido_linhas')
+          .select('id', { count: 'exact', head: true })
+          .eq('pedido_id', pedidoId)
+          .in('categoria_linha', ['solda', 'perfiladeira', 'separacao']);
+        if ((count ?? 0) > 0) {
+          motivoRef.current = 'As ordens de produção deste pedido não foram geradas';
+          return false;
+        }
+        return true;
+      }
 
       return linhas.every(linha => linha.concluida === true);
     } catch (error) {
